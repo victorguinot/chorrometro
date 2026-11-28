@@ -817,11 +817,13 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   }
   function isLate(pid){return lateList().some(function(x){return x.p.id===pid;});}
   var nbMin=false;try{nbMin=localStorage.getItem('fichajes-nbmin')==='1';}catch(e){}
+  function myHere(se,now){var mp=myPerson();if(!mp||!se||mp.gone||!presentAt(mp,se,now))return null;return nrm(plocAt(mp,se,now)||'');}
+  function withMe(p,se,now,ml){return ml==null||nrm(plocAt(p,se,now)||'')===ml;}
   function renderNext(){
     var box=$('nextBox');if(!box)return;
     if(!cfg.on||!viewSid||!isActive(viewSid)){box.hidden=true;return;}
     var cap=capOf(viewSid),now=Date.now();
-    var list=state.people.map(function(p,i){return {p:p,i:i,due:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&!(cap&&totOf(x.p.id)>=cap);});
+    var se=sess(viewSid),ml=myHere(se,now);var list=state.people.map(function(p,i){return {p:p,i:i,due:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&!(cap&&totOf(x.p.id)>=cap)&&withMe(x.p,se,now,ml);});
     if(!list.length){box.hidden=true;return;}
     list.sort(function(a,b){return a.due-b.due;});
     box.hidden=false;box.classList.toggle('min',nbMin);
@@ -834,6 +836,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     renderNext();
     var el=$('alerts'),list=lateList(),html='';
     if(typeof checkTurns==='function'&&(!db||sessions.length))checkTurns(list);
+    var seA=sess(viewSid),nA=Date.now(),mlA=myHere(seA,nA);if(mlA!=null)list=list.filter(function(x){return withMe(x.p,seA,nA,mlA);});
     if(list.length){
       var lim=cfg.min<60?cfg.min+' min':fmt(cfg.min/60)+' h';
       html='<div class="alert">⚠ Más de '+lim+' sin tomar:<br>'+list.map(function(x){return '<span class="chip">'+esc(x.p.name)+' <span>'+(x.t?'hace ':'sin chorros desde hace ')+dur(Date.now()-x.ref)+'</span></span>';}).join('')+'</div>';
@@ -1793,8 +1796,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     var med=['🥇','🥈','🥉'];
     var rank='<div class="tv-card"><div class="tv-h">🏆 Ranking · ml</div>'+(rk.length?rk.slice(0,rows).map(function(x,k){var nw=x.last&&now-x.last<120000;return '<div class="tv-row'+(nw?' tv-new':'')+(x.p.gone&&live?' tv-gone':'')+'"><span class="tv-m">'+(med[k]||(k+1))+'</span><span class="tv-n">'+esc(x.p.name)+'</span><span class="tv-bar"><i style="width:'+Math.round(x.t/mx*100)+'%;background:'+colorOf(x.i)+'"></i></span><span class="tv-v">'+fmt(Math.round(x.t*100)/100)+'<small>ml</small></span></div>';}).join('')+(rk.length>rows?'<div class="tv-k"><span>+'+(rk.length-rows)+' más</span></div>':''):'<div class="tv-empty">Aún no hay chorros</div>')+'</div>';
     var right='<div class="tv-card">';
-    if(live&&cfg.on){var cap=capOf(viewSid),due=ps.map(function(p,i){return {p:p,i:i,d:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&presentAt(x.p,se,now)&&!(cap&&totOf(x.p.id)>=cap);}).sort(function(a,b){return a.d-b.d;});
-      var nd=Math.max(4,rows-2);right+='<div class="tv-h">⏳ Le toca · cuenta atrás</div>'+(due.length?due.slice(0,nd).map(function(x){return '<div class="tv-due"><i class="tv-dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+'</b><span class="tv-cd" data-due="'+x.d+'"><s><i></i></s><b></b></span></div>';}).join('')+(due.length>nd?'<div class="tv-k"><span>+'+(due.length-nd)+' más</span></div>':''):'<div class="tv-k"><span>Nadie pendiente</span></div>');}
+    if(live&&cfg.on){var mlTv=myHere(se,now),cap=capOf(viewSid),due=ps.map(function(p,i){return {p:p,i:i,d:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&presentAt(x.p,se,now)&&!(cap&&totOf(x.p.id)>=cap)&&withMe(x.p,se,now,mlTv);}).sort(function(a,b){return a.d-b.d;});
+      var nd=Math.max(4,rows-2);right+='<div class="tv-h">⏳ Le toca · cuenta atrás'+(mlTv!=null?' · 📍 '+esc(plocAt(myPerson(),se,now)||''):'')+'</div>'+(due.length?due.slice(0,nd).map(function(x){return '<div class="tv-due"><i class="tv-dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+'</b><span class="tv-cd" data-due="'+x.d+'"><s><i></i></s><b></b></span></div>';}).join('')+(due.length>nd?'<div class="tv-k"><span>+'+(due.length-nd)+' más</span></div>':''):'<div class="tv-k"><span>Nadie pendiente</span></div>');}
     var sp=live?nowSpots(se):[];
     if(!live){var lastL=logs[0];right+='<div class="tv-h">🏁 Resumen</div><div class="tv-k"><span>De '+hhmm(se.start)+' a '+hhmm(end)+'</span></div>'+(lastL?'<div class="tv-k"><span>Último chorro: '+esc(name(lastL.pid))+' a las '+hhmm(lastL.ts)+'</span></div>':'');}
     right+='</div>';
