@@ -1964,6 +1964,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(!nuevos.length)return;
     var mp=myPerson();if(mp&&nuevos.some(function(x){return x.p.id===mp.id;})){if(NP.myturn!==false)bigNote('me','<div class="bn-t">⏰ ¡Te toca, '+esc(mp.name)+'!</div><div class="bn-s">Llevas más de '+(cfg.min>=60?dur(cfg.min*60000):cfg.min+' min')+' sin chorro.</div>');try{if(NP.myturn!==false&&NP.vib&&navigator.vibrate)navigator.vibrate([200,100,200,100,200]);}catch(e){}if(almOn)alarm();nuevos=nuevos.filter(function(x){return x.p.id!==mp.id;});if(!nuevos.length)return;}
     if(NP.turns===false)return;
+    var se0=sess(viewSid),nw=Date.now();if(mp&&se0&&!mp.gone&&presentAt(mp,se0,nw)){var ml=nrm(plocAt(mp,se0,nw)||'');nuevos=nuevos.filter(function(x){return nrm(plocAt(x.p,se0,nw)||'')===ml;});if(!nuevos.length)return;}
     bigNote('turno','<div class="bn-t">⏰ Le toca</div><div class="bn-m">'+nuevos.map(function(x){var pi=state.people.indexOf(x.p);return '<span class="bn-p"><i class="dot" style="background:'+colorOf(pi)+'"></i><b>'+esc(x.p.name)+'</b></span>';}).join(' ')+'</div><div class="bn-s">Más de '+(cfg.min<60?cfg.min+' min':fmt(cfg.min/60)+' h')+' sin tomar</div>');
     if(almOn){alarm();try{if(NP.vib&&navigator.vibrate)navigator.vibrate([150,80,150]);}catch(e){}}
   }
