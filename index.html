@@ -1768,7 +1768,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       for(i=1;i<ys.length;i++)if(ys[i].y-ys[i-1].y<14)ok=false;
       if(ok)ys.forEach(function(o){var nm=o.sr.p.name;if(nm.length>9)nm=nm.slice(0,8)+'…';lab+='<text x="'+(X(x1)+8)+'" y="'+(o.y+4)+'" font-size="12" style="fill:var(--ink)"><tspan font-weight="600">'+esc(fmt(o.sr.tot))+'</tspan> '+esc(nm)+'</text>';});
     }
-    var leg=ser.map(function(sr){return '<span><i class="dot" style="background:'+colorOf(sr.k)+'"></i>'+esc(sr.p.name)+' · '+fmt(sr.tot)+' ml</span>';}).join('');
+    var leg=ser.slice().sort(function(a,b){return b.tot-a.tot;}).map(function(sr){return '<span><i class="dot" style="background:'+colorOf(sr.k)+'"></i>'+esc(sr.p.name)+' · '+fmt(sr.tot)+' ml</span>';}).join('');
     box.innerHTML='<svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="Mililitros acumulados por persona a lo largo de la liada. La tabla de arriba tiene los mismos datos.">'+g+'<line x1="'+L+'" x2="'+(L+pw)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--mut)" stroke-width="1"/>'+xl+mdn+lines+dots+lab+
       '<line class="xh" x1="0" x2="0" y1="'+T+'" y2="'+(T+ph)+'" style="stroke:var(--mut)" stroke-width="1" visibility="hidden"/>'+
       '<rect class="ov" x="'+L+'" y="'+T+'" width="'+pw+'" height="'+ph+'" fill="transparent" style="touch-action:pan-y"/></svg><div class="legend">'+leg+'</div><div class="tip" hidden></div>';
