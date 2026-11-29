@@ -187,7 +187,8 @@ td.capx{color:var(--warn);font-weight:700}
 .sm-btns{display:flex;gap:8px;margin-top:10px}.sm-btns .p{margin:0;width:auto;flex:1}
 body.screen .turn{font-size:16px}
 body.screen #shareModal{display:none!important}
-.sline{flex:1 1 100%;display:flex}
+.sline{flex:1 1 100%;display:flex;min-width:0}
+#sbar .sline>.grow{flex:1 1 auto;min-width:0!important;max-width:100%;overflow-wrap:anywhere;word-break:break-word;white-space:normal;line-height:1.35}
 .srow{flex:1 1 100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
 .srow label{display:flex;align-items:center;gap:6px;margin:0}
 .srow select,.srow input{width:auto}
@@ -707,7 +708,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     function addMv(p,l){p.moves=(p.moves||[]).filter(function(m){return Math.abs(m.at-now)>1000;}).concat([{loc:l,at:now}]).sort(function(a,b){return a.at-b.at;});}
     function mv(p,l){var cur=plocAt(p,se,now);if(eq(cur,l))return;addMv(p,l);moved.push(p.name);ops.push(db.doc('people/'+p.id).update({moves:p.moves}));}
     if(mainMoves&&!eq(loc,main)){
-      var tl0=locTimeline(se);if(tl0.length&&now<=tl0[tl0.length-1].at+1000&&now>se.start+1000){say('Para mover a todos a una hora anterior al último cambio, usa «Editar nombre y recorrido».');return;}
+      var tl0=locTimeline(se);if(tl0.length&&now<=tl0[tl0.length-1].at+1000&&now>se.start+1000){say('Para mover a todos a una hora anterior al último cambio, usa «Editar nombre».');return;}
       se.locs=now<=se.start+1000?[{loc:loc,at:se.start}]:tl0.concat([{loc:loc,at:now}]);ops.push(db.doc('sessions/'+se.id).update({locs:se.locs,loc:loc}));
       present.forEach(function(p){var m=pLast(p);if(!(m&&m.loc))return;if(selIds[p.id]||eq(m.loc,loc)){addMv(p,null);ops.push(db.doc('people/'+p.id).update({moves:p.moves}));}});
     }else{
@@ -720,6 +721,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   }
   function saveRoute(){
     var se=sess(viewSid);if(!se||!isOwner||!rtDraft)return;var msg=$('rtMsg');
+    var ti=(($('rtTitle')&&$('rtTitle').value)||rtDraft.title||'').trim();$('rtGo').disabled=true;
+    db.doc('sessions/'+se.id).update({title:ti||null}).then(function(){se.title=ti||null;logAct({act:'route',name:ti||sTitle(se)});rtOpen=false;rtDraft=null;renderSessionBar();say('Nombre guardado.');},function(e){var b=$('rtGo');if(b)b.disabled=false;fail(e);});return;
     var tl=rtDraft.locs.map(function(x){return {loc:x.loc.trim(),at:x.at};});tl[0].at=se.start;
     if(tl.some(function(x){return !x.loc;})){msg.textContent='Pon nombre a todos los sitios (o quita los vacíos).';return;}
     for(var j=1;j<tl.length;j++)if(!tl[j].at){msg.textContent='Pon la hora a la que llegasteis a '+tl[j].loc+' (sitio '+(j+1)+').';return;}
@@ -856,7 +859,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(v){
       var tl=locTimeline(v),cl=curLoc(v);
       h+='<div class="sline"><span class="grow">'+(live?'Liada en curso: ':'Liada terminada: ')+'<b>'+esc(sTitle(v))+'</b>, '+(live?'desde las '+hhmm(v.start):dmy(v.start)+' '+hhmm(v.start)+(v.end?'–'+hhmm(v.end):''))+
-        (cl?'<br><span class="msg" style="margin:0">📍 '+(live?(liveGroups(v)?'Ahora: <b>'+esc(liveGroups(v))+'</b>':'Ahora '+(isHouse(cl)?'donde':'en')+' <b>'+esc(cl)+'</b>')+(tl.length>1?' desde las '+hhmm(tl[tl.length-1].at)+' · Recorrido: '+esc(locPath(v)):''):'Recorrido: '+esc(locPath(v)))+'</span>':'')+'</span></div>';
+        (cl?'<br><span class="msg" style="margin:0;display:block">📍 '+(live?(liveGroups(v)?'Ahora: <b>'+esc(liveGroups(v))+'</b>':'Ahora '+(isHouse(cl)?'donde':'en')+' <b>'+esc(cl)+'</b>'):'Sitios: '+esc((function(){var a=[];mainPath(v).concat(sidePlaces(v)).forEach(function(l){if(l&&!a.some(function(z){return nrm(z)===nrm(l);}))a.push(l);});return a.join(' · ');})()||locPath(v)))+'</span>':'')+'</span></div>';
     }else h+='<div class="sline"><span class="grow">'+(actives.length?'Elige una liada.':'Ninguna liada en curso.')+'</span></div>';
     var past=sessions.filter(function(x){return !isActive(x.id)&&(isOwner||mySids[x.id]);});
     if(!isOwner&&v&&!live&&!mySids[v.id]&&viewSid===v.id&&state.people.length){var mk2=canon(myAcct||myPick||'');if((mk2&&state.people.some(function(p){return p.sid===v.id&&canon(p.name)===mk2;}))||state.logs.some(function(l){return l.sid===v.id&&l.by===myId;}))mySids[v.id]=1;}
@@ -877,12 +880,12 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       }
       if(v)h+='<button id="schBtn">'+(schOpen?'Cancelar horario':'Editar horario')+'</button>';
       if(v)h+='<button id="schFirst" type="button">⏮ Empezar en el primer chorro</button>';
-      if(v)h+='<button id="rtBtn">'+(rtOpen?'Cancelar recorrido':'Editar nombre y recorrido')+'</button>';
+      if(v)h+='<button id="rtBtn">'+(rtOpen?'Cancelar':'✏️ Editar nombre')+'</button>';
       if(v)h+='<button id="impBtn" type="button">📥 Importar chorros (CSV)</button>';
       if(v&&rtOpen){if(!rtDraft||rtDraft.sid!==v.id)rtDraft={sid:v.id,title:v.title||'',locs:(crowdTL(v).length>locTimeline(v).length?crowdTL(v):locTimeline(v)).map(function(x){return {loc:x.loc,at:x.at};})};if(!rtDraft.locs.length)rtDraft.locs=[{loc:'',at:v.start}];
         h+='<div class="srow rt"><label style="flex:1 1 100%">Nombre de la liada (opcional, si lo dejas vacío se pone solo) <input id="rtTitle" maxlength="50" placeholder="'+esc(sTitle(Object.assign({},v,{title:''})))+'" value="'+esc(rtDraft.title)+'"></label>'+
-          rtDraft.locs.map(function(x,i){var nL=rtDraft.locs.length;return '<div class="rtrow"><span class="rtn">'+(i+1)+'.</span><input data-rtl="'+i+'" list="rtDl" maxlength="30" placeholder="Sitio" value="'+esc(x.loc)+'">'+(i===0?'<span class="msg" style="margin:0">desde el inicio</span>':'<input type="datetime-local" data-rtt="'+i+'" value="'+(x.at?localInput(x.at):'')+'"'+(x.at?'':' style="outline:2px solid var(--warn)" title="Pon la hora a la que llegasteis aquí"')+'>')+'<span class="rtmv"><button class="s" data-rtu="'+i+'" title="Subir"'+(i===0?' disabled':'')+'>↑</button><button class="s" data-rtw="'+i+'" title="Bajar"'+(i===nL-1?' disabled':'')+'>↓</button>'+(nL>1?'<button class="s" data-rtd="'+i+'" title="Quitar este sitio">✕</button>':'')+'</span></div>';}).join('')+
-          '<datalist id="rtDl">'+allLocs().map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist><div class="rtrow"><button class="s" id="rtAdd0">+ Añadir al principio</button><button class="s" id="rtAdd">+ Añadir al final</button><button class="go" id="rtGo">Guardar</button></div><div class="msg" id="rtMsg" style="margin:0"></div></div>';}
+          ''+([]).map(function(x,i){var nL=0;return '<div class="rtrow"><span class="rtn">'+(i+1)+'.</span><input data-rtl="'+i+'" list="rtDl" maxlength="30" placeholder="Sitio" value="'+esc(x.loc)+'">'+(i===0?'<span class="msg" style="margin:0">desde el inicio</span>':'<input type="datetime-local" data-rtt="'+i+'" value="'+(x.at?localInput(x.at):'')+'"'+(x.at?'':' style="outline:2px solid var(--warn)" title="Pon la hora a la que llegasteis aquí"')+'>')+'<span class="rtmv"><button class="s" data-rtu="'+i+'" title="Subir"'+(i===0?' disabled':'')+'>↑</button><button class="s" data-rtw="'+i+'" title="Bajar"'+(i===nL-1?' disabled':'')+'>↓</button>'+(nL>1?'<button class="s" data-rtd="'+i+'" title="Quitar este sitio">✕</button>':'')+'</span></div>';}).join('')+
+          '<datalist id="rtDl">'+allLocs().map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist><div class="msg" style="margin:0 0 6px;flex:1 1 100%">Los sitios de cada persona se editan en su 🕓 Horas y sitios (o con 📍 Mover gente).</div><div class="rtrow"><button class="go" id="rtGo">Guardar</button></div><div class="msg" id="rtMsg" style="margin:0"></div></div>';}
       if(v&&schOpen)h+='<div class="srow"><label>Inicio <input type="datetime-local" id="schS" value="'+localInput(v.start)+'"></label>'+(v.end?'<label>Fin <input type="datetime-local" id="schE" value="'+localInput(v.end)+'"></label>':'<span class="msg" style="margin:0">Sigue en curso (sin hora de fin)</span>')+'<button class="'+(schKey?'w':'go')+'" id="schGo">'+(schKey?'Guardar igualmente':'Guardar horario')+'</button>'+(schWarn?'<span class="msg" style="margin:0;color:var(--warn)">'+esc(schWarn)+'</span>':'')+'</div>';
       if(v&&!live)h+='<button id="sReo" class="go">Reabrir liada</button>';
       if(v)h+='<button id="sDel" class="w" title="Eliminar esta liada">'+(delPending===v.id?'¿Eliminar '+esc(sTitle(v))+'? Pulsa otra vez':'Eliminar liada')+'</button>';
@@ -912,7 +915,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if($('rtBtn'))$('rtBtn').onclick=function(){rtOpen=!rtOpen;rtDraft=null;renderSessionBar();};
     if($('rtGo')){
       var rd=function(){rtDraft.title=$('rtTitle').value;document.querySelectorAll('[data-rtl]').forEach(function(e){rtDraft.locs[+e.dataset.rtl].loc=e.value;});document.querySelectorAll('[data-rtt]').forEach(function(e){var t=new Date(e.value).getTime();if(!isNaN(t))rtDraft.locs[+e.dataset.rtt].at=t;});};
-      $('rtAdd').onclick=function(){rd();var se=sess(viewSid),last=rtDraft.locs[rtDraft.locs.length-1];rtDraft.locs.push({loc:'',at:Math.min(Math.max(last.at+3600000,se.start),se.end||Date.now())});renderSessionBar();};
+      if($('rtAdd'))$('rtAdd').onclick=function(){rd();var se=sess(viewSid),last=rtDraft.locs[rtDraft.locs.length-1];rtDraft.locs.push({loc:'',at:Math.min(Math.max(last.at+3600000,se.start),se.end||Date.now())});renderSessionBar();};
       document.querySelectorAll('[data-rtd]').forEach(function(b){b.onclick=function(){rd();rtDraft.locs.splice(+b.dataset.rtd,1);fixFirst();renderSessionBar();};});
       function fixFirst(){var se2=sess(viewSid);rtDraft.locs.forEach(function(x,i){if(i>0&&se2&&x.at!=null&&x.at<=se2.start+1000)x.at=null;});}
       function mvRow(i,j){rd();var L=rtDraft.locs;if(j<0||j>=L.length)return;var a=L[i],b=L[j];var ta=a.at,tb=b.at;L[i]=b;L[j]=a;
@@ -2299,7 +2302,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       case 'end':return w+' finalizó la liada';
       case 'locren':return w+' renombró la ubicación: '+esc(a.from||'?')+' → <b>'+esc(a.loc||'')+'</b>';
       case 'bulk':return w+' cargó de golpe <b>'+(a.n||0)+' chorros</b> ('+fmt(a.amt||0)+' ml) a <b>'+esc(a.pname||'?')+'</b>';
-      case 'route':return w+' editó el nombre y recorrido: <b>'+esc(a.name||'')+'</b> ('+esc(a.loc||'')+')';
+      case 'route':return w+(a.loc?' editó el nombre y recorrido: <b>'+esc(a.name||'')+'</b> ('+esc(a.loc)+')':' cambió el nombre de la liada a <b>'+esc(a.name||'')+'</b>');
       case 'merge':return w+' fusionó a '+esc(a.from||'?')+' con <b>'+esc(a.pname||'')+'</b> ('+(a.n||0)+' chorros)';
       case 'pren':return w+' corrigió un nombre: '+esc(a.from||'?')+' → <b>'+esc(a.pname||'')+'</b>'+(a.all?' (en todas las liadas)':'');
       case 'loc':return a.who?w+' movió a '+esc(a.who)+' a <b>'+esc(a.loc||'')+'</b>':w+' cambió la ubicación: '+esc(a.from||'?')+' → <b>'+esc(a.loc||'')+'</b>';
