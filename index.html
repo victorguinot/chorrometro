@@ -122,6 +122,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cell:hover{border-color:var(--acc)}
 .cell .by{display:block;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .cell.on{border-color:var(--acc);background:var(--tint)}
+#matrix th.hc{min-width:108px;width:108px}#matrix th.hc .hcs{display:block;font-weight:400;font-size:11px;color:var(--mut)}
+#matrix td.hc{width:108px;min-width:108px;max-width:108px}.cells.multi{display:flex;gap:3px;width:108px}.cells.multi .cell{min-width:0;width:auto;flex:1 1 0;padding:4px 3px;overflow:hidden}.cells.multi .cell b{font-size:12px}.cells.multi .cell span{font-size:10.5px;white-space:nowrap}.cells.multi .cell .dpl{display:none}
 [hidden]{display:none!important}
 .pastnote{background:var(--tint);border:1px solid var(--acc);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:6px}
 .scbtn{display:inline-block;background:var(--acc);color:var(--acc-ink);font-weight:700;border-radius:8px;padding:10px 16px;text-decoration:none;font-size:16px}
@@ -1274,15 +1276,15 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(db&&!viewSid){el.innerHTML='<div class="empty">Ninguna liada en curso.'+(isOwner?' Inicia una arriba.':' Aquí aparecerá la tabla cuando empiece.')+'</div>';return;}
     if(!state.people.length){el.innerHTML='<div class="empty">Añade personas para empezar a registrar chorros.</div>';return;}
     var data=state.people.map(function(x,k){var lg=state.logs.filter(function(l){return l.pid===x.id;}).sort(function(a,b){return a.ts-b.ts;}),tt=0;lg.forEach(function(l){tt+=l.amt;});return {p:x,k:k,logs:lg,tot:tt,n:lg.length};}).sort(function(a,b){return (b.tot-a.tot)||(b.n-a.n)||(a.k-b.k);});
-    var cols=Math.max(1,Math.max.apply(null,data.map(function(d){return d.logs.length;})));
-    var RA=document.body.classList.contains('screen');
-    var head='<tr><th>Persona</th>';for(var i=1;i<=cols;i++)head+='<th>'+(RA?(i===cols?'Último':''):'Chorro '+i)+'</th>';head+='<th class="n">Total</th></tr>';
+    var seM=sess(viewSid),HR=3600000,t0=seM?seM.start:Math.min.apply(null,state.logs.map(function(l){return l.ts;}).concat([Date.now()]));
+    var tMax=Math.max.apply(null,state.logs.map(function(l){return l.ts;}).concat([seM&&!seM.end?Date.now():t0]));
+    var hOf=function(ts){return Math.max(0,Math.floor((ts-t0)/HR));},cols=Math.max(1,hOf(tMax)+1);
+    var head='<tr><th>Persona</th>';for(var i=0;i<cols;i++)head+='<th class="hc">Hora '+(i+1)+'<small class="hcs">'+hhmm(t0+i*HR)+'</small></th>';head+='<th class="n">Total</th></tr>';
     var body=data.map(function(d){var pk=d.k;
-      var tot=0,tds='';
-      var off=RA?cols-d.logs.length:0;
-      for(var i=0;i<cols;i++){var l=i>=off?d.logs[i-off]:null;
-        if(l){tot+=l.amt;var bn=whoName(l.by);tds+='<td><button class="cell'+(editing===l.id?' on':'')+'" data-edit="'+l.id+'"'+(bn?' title="Registrado por '+esc(bn)+'"':'')+'><b>'+hD(l.ts)+'</b><span>'+fmt(l.amt)+' ml</span>'+(bn?'<span class="by">'+esc(bn)+'</span>':'')+'</button></td>';}
-        else tds+='<td></td>';}
+      var tot=0,tds='',byH={};d.logs.forEach(function(l){var h=hOf(l.ts);(byH[h]||(byH[h]=[])).push(l);});
+      for(var i=0;i<cols;i++){var ls=byH[i]||[];
+        if(ls.length){var multi=ls.length>1;tds+='<td class="hc"><div class="cells'+(multi?' multi':'')+'">'+ls.map(function(l){tot+=l.amt;var bn=whoName(l.by);return '<button class="cell'+(editing===l.id?' on':'')+'" data-edit="'+l.id+'" title="'+esc(hD(l.ts).replace(/<[^>]*>/g,'')+' · '+fmt(l.amt)+' ml'+(bn?' · registrado por '+bn:''))+'"><b>'+hD(l.ts)+'</b><span>'+fmt(l.amt)+' ml</span>'+(bn&&!multi?'<span class="by">'+esc(bn)+'</span>':'')+'</button>';}).join('')+'</div></td>';}
+        else tds+='<td class="hc"></td>';}
       var lt=isLate(d.p.id);
       var gL=d.p.gone&&isActive(viewSid);return '<tr'+(gL?' class="gone-r"':'')+'><td class="name'+(lt?' late':'')+'"><i class="dot" style="background:'+colorOf(pk)+'"></i>'+(lt?'⚠ ':'')+esc(d.p.name)+hostMark(d.p.name)+(gL?' <span class="msg" style="font-weight:400">(se fue)</span>':'')+turnHtml(d.p)+'</td>'+tds+'<td class="n'+capCls(tot,capOf(viewSid))+'">'+fmt(tot)+(capOf(viewSid)?' / '+fmt(capOf(viewSid)):'')+' ml</td></tr>';
     }).join('');
