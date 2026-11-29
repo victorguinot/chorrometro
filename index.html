@@ -364,7 +364,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 .tv-top b{font-size:1.35em}
 .tv-top .tv-sp{flex:1}
 .tv-top .tv-clk{font-size:1.6em;font-weight:800;font-variant-numeric:tabular-nums}
-.tv-top .tv-x{background:none;border:0;color:#6b7f8a;font-size:1em;cursor:pointer;padding:0 .2em}
+.tv-top .tv-x{position:fixed;top:.45em;right:.5em;z-index:36;background:rgba(18,27,32,.85);border:1px solid #2c3d46;border-radius:999px;color:#c9d6dc;font-size:1em;line-height:1;cursor:pointer;padding:.35em .55em}
+.tv-top{padding-right:3.2em!important}
 .tv-main{display:grid;grid-template-columns:.9fr 1.8fr 1.6fr;gap:1em;padding:1em 1.2em;min-height:0}
 .tv-card{background:#121b20;border:1px solid #22313a;border-radius:.8em;padding:.8em 1em;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .tv-h{font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:#8fa3ad;font-weight:700;margin:0 0 .5em}
@@ -687,10 +688,11 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     var loc=($('sLoc').value==='__new'?$('sName').value:$('sLoc').value).trim();
     if(!loc){say('Elige o escribe dónde es la liada.');return;}
     var nm='Chill de '+loc,keep=false,prev=sess(viewSid)||sessions[0],start=Date.now(),r=db.collection('sessions').doc();
-    $('sStart').disabled=true;
+    $('sStart').disabled=true;var toEnd=isOwner?actives.filter(function(x){return x!==r.id;}):[];
     r.set({name:nm,loc:loc,locs:[{loc:loc,at:start}],start:start,end:null}).then(function(){
       if(!keep||!prev)return;
       return db.collection('people').where('sid','==',prev.id).get().then(function(s){var ds=s.docs.slice().sort(function(a,b){return (a.data().at||0)-(b.data().at||0);});return Promise.all(ds.map(function(d,i){var o={name:d.data().name,at:start+i,sid:r.id};if(typeof d.data().col==='number')o.col=d.data().col;return db.collection('people').doc().set(o);}));});
+    }).then(function(){return Promise.all(toEnd.map(function(sid){var t=Date.now();logAct({act:'end',sid:sid});return db.doc('sessions/'+sid).update({end:t}).then(function(){return markAllGone(sid,t).catch(function(){});});}));
     }).then(function(){logAct({act:'start',sid:r.id,name:nm});newOpen=false;follow=true;try{localStorage.setItem('fichajes-view',r.id);}catch(e){}setView(r.id);say('');},function(e){var bt=$('sStart');if(bt)bt.disabled=false;fail(e);});
   }
   var mvSel=null;
@@ -876,7 +878,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
         if(renOpen)h+='<div class="srow"><span>Nuevo nombre para <b>'+esc(curLoc(v))+'</b>:</span><input id="rName" maxlength="30" aria-label="Nuevo nombre de la ubicación" value="'+esc(curLoc(v))+'"><button class="go" id="rGo">Guardar</button></div>';
         h+='<label>Cierre auto <select id="sAuto" class="sm" aria-label="Cierre automático">'+[0,2,3,4,5,6,8,12,24].map(function(x){return '<option value="'+x+'"'+(x===autoH?' selected':'')+'>'+(x?x+' h sin chorros':'No')+'</option>';}).join('')+'</select></label>';
         h+='<label>Tope por persona <select id="sCap" class="sm" aria-label="Tope de ml por persona">'+[0,2,3,4,5,6,7,8,10,12].map(function(x){return '<option value="'+x+'"'+(x===capOf(viewSid)?' selected':'')+'>'+(x?x+' ml':'Sin tope')+'</option>';}).join('')+'</select></label>';
-        h+='<button id="sEnd" class="'+(endPending?'w':'')+'">'+(endPending?'Pulsa de nuevo para finalizar':'Finalizar esta liada')+'</button>';
+        h+='<button id="sEnd" class="'+(endPending?'w':'')+'">'+(endPending?'Pulsa otra vez para terminarla':'🏁 Terminar liada')+'</button>';
       }
       if(v)h+='<button id="schBtn">'+(schOpen?'Cancelar horario':'Editar horario')+'</button>';
       if(v)h+='<button id="schFirst" type="button">⏮ Empezar en el primer chorro</button>';
@@ -894,8 +896,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     }
     if(db&&(isOwner||canWrite)){
  var showNew=(isOwner&&newOpen)||!actives.length;
-      if(actives.length&&isOwner)h+='<button id="nBtn" class="'+(showNew?'':'go')+'">'+(showNew?'Cancelar nueva liada':'+ Nueva liada')+'</button>';
-      if(showNew)h+='<div class="srow"><label>Chill de '+locSel('sLoc')+'</label><input id="sName" placeholder="Nombre (p. ej. Víctor)" maxlength="30" aria-label="Nuevo lugar de la liada"><button class="go" id="sStart">Iniciar liada</button></div>';
+      if(actives.length&&isOwner)h+='<button id="nBtn" class="'+(showNew?'':'go')+'">'+(showNew?'Cancelar':'🏁 Terminar y empezar otra')+'</button>';
+      if(showNew)h+='<div class="srow"><label>Chill de '+locSel('sLoc')+'</label><input id="sName" placeholder="Nombre (p. ej. Víctor)" maxlength="30" aria-label="Nuevo lugar de la liada"><button class="go" id="sStart">'+(actives.length&&isOwner?'🏁 Terminar la actual e iniciar':'Iniciar liada')+'</button></div>';
     }
     el.innerHTML=h;
     if($('sName')){$('sName').value=kn;if(kl!=null&&[].some.call($('sLoc').options,function(o){return o.value===kl;}))$('sLoc').value=kl;$('sName').hidden=$('sLoc').value!=='__new';$('sLoc').onchange=function(){$('sName').hidden=this.value!=='__new';if(!$('sName').hidden)$('sName').focus();};$('sStart').onclick=function(){if(gate())startSession();};}
