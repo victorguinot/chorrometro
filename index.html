@@ -1277,9 +1277,10 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(!state.people.length){el.innerHTML='<div class="empty">Añade personas para empezar a registrar chorros.</div>';return;}
     var data=state.people.map(function(x,k){var lg=state.logs.filter(function(l){return l.pid===x.id;}).sort(function(a,b){return a.ts-b.ts;}),tt=0;lg.forEach(function(l){tt+=l.amt;});return {p:x,k:k,logs:lg,tot:tt,n:lg.length};}).sort(function(a,b){return (b.tot-a.tot)||(b.n-a.n)||(a.k-b.k);});
     var seM=sess(viewSid),HR=3600000,t0=seM?seM.start:Math.min.apply(null,state.logs.map(function(l){return l.ts;}).concat([Date.now()]));
+    t0=Math.min(t0,Math.min.apply(null,state.logs.map(function(l){return l.ts;}).concat([t0])));(function(){var d0=new Date(t0);d0.setMinutes(0,0,0);t0=d0.getTime();})();
     var tMax=Math.max.apply(null,state.logs.map(function(l){return l.ts;}).concat([seM&&!seM.end?Date.now():t0]));
     var hOf=function(ts){return Math.max(0,Math.floor((ts-t0)/HR));},cols=Math.max(1,hOf(tMax)+1);
-    var head='<tr><th>Persona</th>';for(var i=0;i<cols;i++)head+='<th class="hc">Hora '+(i+1)+'<small class="hcs">'+hhmm(t0+i*HR)+'</small></th>';head+='<th class="n">Total</th></tr>';
+    var head='<tr><th>Persona</th>';for(var i=0;i<cols;i++){var ha=new Date(t0+i*HR).getHours(),hb=(ha+1)%24;head+='<th class="hc">'+ha+'–'+hb+' h<small class="hcs">'+(ha===0&&i?'↪ '+dmy(t0+i*HR):'Hora '+(i+1))+'</small></th>';}head+='<th class="n">Total</th></tr>';
     var body=data.map(function(d){var pk=d.k;
       var tot=0,tds='',byH={};d.logs.forEach(function(l){var h=hOf(l.ts);(byH[h]||(byH[h]=[])).push(l);});
       for(var i=0;i<cols;i++){var ls=byH[i]||[];
