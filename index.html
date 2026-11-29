@@ -907,7 +907,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if($('mvNone'))$('mvNone').onclick=function(){mvSel={};state.people.forEach(function(p){mvSel[p.id]=false;});renderSessionBar();};
     if($('rBtn'))$('rBtn').onclick=function(){renOpen=!renOpen;locOpen=false;renderSessionBar();if(renOpen&&$('rName'))$('rName').select();};
     if($('rGo')){$('rGo').onclick=renameLoc;$('rName').onkeydown=function(e){if(e.key==='Enter')renameLoc();};}
-    if($('nBtn'))$('nBtn').onclick=function(){newOpen=!newOpen;renderSessionBar();};
+    if($('nBtn'))$('nBtn').onclick=function(){newOpen=!newOpen;renderSessionBar();if(newOpen)setTimeout(function(){var e=$('sStart');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},50);};
     if($('sEnd'))$('sEnd').onclick=endSession;
     if($('sReo'))$('sReo').onclick=function(){reopenChill(viewSid);};
     if($('schBtn'))$('schBtn').onclick=function(){schOpen=!schOpen;schWarn=null;renderSessionBar();};
