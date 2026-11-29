@@ -127,6 +127,7 @@
       var b = document.getElementById('memBtn'); if (b) b.textContent = '👥 Miembros' + (n ? ' (' + n + ')' : '');
       var t = document.querySelector('#tabs [data-tab="cfg"]'); if (t && member && member.role === 'owner') t.textContent = '⚙️ Ajustes' + (n ? ' 🔴' + n : '');
       if (document.getElementById('memModal') || document.getElementById('memInline')) renderMembers();
+      try { if (window.chorroMembersChanged) window.chorroMembersChanged(); } catch (e) {}
     }, function () {});
   }
   ready.then(watchMembers);
@@ -175,6 +176,12 @@
     id: function () { return ready.then(function () { return me.uid; }); },
     me: function () { return ready.then(function () { return { id: me.uid, name: me.displayName || '', isMe: true }; }); },
     members: function () { return ready.then(function () { if (member.role !== 'owner') return null; var o = {}; Object.keys(members).forEach(function (k) { var x = members[k]; o[k] = { name: x.name || '', email: x.email || '', role: x.status === 'approved' ? (x.role || 'viewer') : x.status, at: x.at || 0 }; }); return o; }); },
+    memberAction: function (uid, a, rl) { return ready.then(function () { if (member.role !== 'owner') throw new Error('Solo el organizador'); var ref = fs.doc('members/' + uid);
+      if (a === 'approve') { memLog('dio acceso (' + (ROLES[rl] || rl) + ')', uid); return ref.update({ status: 'approved', role: rl || 'colab' }); }
+      if (a === 'block') { memLog(members[uid] && members[uid].status === 'pending' ? 'rechazó la solicitud' : 'quitó el acceso', uid); return ref.update({ status: 'blocked' }); }
+      if (a === 'delete') { memLog('borró', uid); return ref.delete(); }
+      if (a === 'role') { memLog('cambió el rol a ' + (ROLES[rl] || rl), uid); return ref.update({ role: rl }); }
+    }); },
     profiles: function (ids) { return ready.then(function () { var o = {}; (ids || []).forEach(function (i) { var m = members[i]; o[i] = { id: i, name: m ? m.name : '', isMe: me && i === me.uid }; }); return o; }); }
   };
   window.claude = {

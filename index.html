@@ -348,6 +348,7 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 .calList{display:flex;flex-direction:column;gap:6px;margin-top:12px}.calRow{display:flex;align-items:center;gap:10px;width:100%;margin:0;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;cursor:pointer}.calRow i{width:10px;height:10px;border-radius:50%;flex:none}.calRow>span:nth-child(2){flex:1}.calRow .n{white-space:nowrap;font-size:13px}
 @media (max-width:600px){.calCell{min-height:58px;padding:2px}.calMl{display:none}.calEv{font-size:0;padding:0;height:6px;border-left-width:0}.calEv[data-cs]{background:var(--c)}}
 .reg td,.reg th{white-space:nowrap}.reg a{color:inherit}
+.gente td{vertical-align:top}.gente .gacc{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.gente .gacc .msg{margin:0;font-size:12px}.gente .gctl{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.gente .gctl select,.gente .gctl input,.gente .gctl button{width:auto;margin:0;padding:4px 8px;font-size:14px}.gente .lnk{background:none;border:0;color:var(--accent,#4fc3d5);cursor:pointer;padding:0 2px;font-size:13px;width:auto;margin:0}.gente tr.gpend td{background:rgba(255,190,60,.08)}
 .cfg h3{margin:18px 0 4px}.cfg h3:first-child{margin-top:0}.cfgRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 4px}.cfgRow>button{width:auto;margin:0}.cfgRow #qrBox{flex-basis:100%}
 .rlink{cursor:pointer}.rlink:hover{text-decoration:underline}
 .recc .recr{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.recc select,.recc input,.recc button{width:auto;margin:0}.recc select{max-width:170px}.recc .rtn{font-weight:700;min-width:18px}
@@ -423,10 +424,9 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 <h3>📲 Compartir la app</h3><div class="msg">Enseña el QR para que otros entren desde su móvil.</div><div class="cfgRow" id="cfgShare"></div>
 <h3>📄 Mis chorros</h3><div class="msg">Todos tus chorros de todas las liadas en CSV (ubicación;fecha;hora;cantidad;temperatura).</div><div class="cfgRow"><button class="s" id="csvMine" type="button">📄 Descargar mis chorros (CSV)</button></div>
 <h3>🔔 Notificaciones en el móvil</h3><div id="pushBox"></div>
-<div class="ownOnly"><h3>👥 Miembros</h3><div class="msg">Acepta solicitudes, cambia roles o quita acceso.</div><div id="memInline"></div>
+<div class="ownOnly"><h3>👥 Gente</h3><div class="msg">Todas las personas de las liadas y las cuentas que han entrado, en una sola tabla. Acepta solicitudes, cambia roles, vincula cada cuenta a su persona y corrige o une nombres (✎). Solo lo ves tú.</div><div id="gentBox"></div><div id="memInline" hidden></div>
 <h3>🛡️ Permisos</h3><div class="msg">Qué pestañas ven y qué pueden hacer los colaboradores y los de solo lectura. Tú siempre lo ves y lo puedes todo.</div><div id="permBox"></div>
-<h3>🔐 Registrados</h3><div class="msg">Resumen de cada cuenta: persona vinculada, email, liadas y chorros apuntados.</div><div id="regBox"></div>
-<h3>✏️ Nombres de personas</h3><div class="msg">Corrige cómo se llama cada persona. El cambio se aplica en todas sus liadas, su color y su cuenta. Si pones un nombre que ya existe, se juntan en uno.</div><div id="pnBox"></div>
+
 <h3>💾 Datos</h3><div class="msg">Descarga una copia con todas las liadas, personas y chorros. Además se guarda una copia automática cada noche a las 4:00 (consola de Firebase → Storage → <code>backups/</code>, se guardan 45 días).</div><div class="cfgRow" id="cfgData"></div><div id="cfgImp"></div>
 <h3>👁️ Vista</h3><div class="msg">Mira la app como la ve un colaborador.</div><div class="cfgRow" id="cfgView"></div></div>
 <h3>🚪 Cuenta</h3><div class="cfgRow" id="cfgAcc"></div>
@@ -2632,7 +2632,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 
   /* ajustes: herramientas generales de la app (no de la liada) */
   (function(){[['cfgShare','qrBtn'],['cfgShare','qrBox'],['cfgData','bkBtn'],['cfgView','asUserBtn']].forEach(function(x){var a=$(x[0]),b=$(x[1]);if(a&&b)a.appendChild(b);});})();
-  function renderCfg(){var own=realOwner&&isOwner;renderPush();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderReg();renderPnBox();}}
+  function renderCfg(){var own=realOwner&&isOwner;renderPush();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderGente();}}
   var PNL=null,pnEd=null,pnQ='';
   function renderPnBox(force){var box=$('pnBox');if(!box||!db)return;if(!PNL||force){box.innerHTML='<div class="empty">Cargando…</div>';db.collection('people').limit(2000).get().then(function(sn){var m={};sn.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,sids:{},n:0,last:0});if(x.sid&&!e.sids[x.sid]){e.sids[x.sid]=1;e.n++;}if((x.at||0)>e.last){e.last=x.at||0;e.name=x.name;}});PNL=Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return a.name.localeCompare(b.name,'es');});renderPnBox();},function(e){box.innerHTML='<div class="empty">No se pudo cargar: '+esc(e.message||e)+'</div>';});return;}
     var q=canon(pnQ||''),L=PNL.filter(function(x){return !q||canon(x.name).indexOf(q)>=0;});
@@ -2700,6 +2700,58 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       db.doc('meta/settings').set({perms:PERMS},{merge:true}).then(function(){logAct({act:'perms',sid:'_',what:(p[0]==='colab'?'Colaborador':'Solo lectura')+': '+(((p[1]==='tabs'?PTABS:PACTS).filter(function(x){return x[0]===p[2];})[0]||[0,p[2]])[1])+(c.checked?' ✔︎':' ✘')});$('pmMsg').textContent='Guardado. Se aplica al momento a todos.';},function(e){c.checked=!c.checked;fail(e);});};});
   }
   /* registrados (solo organizador) */
+  var GQ='',gEd=null,gLk=null;
+  window.chorroMembersChanged=function(){if(curTab==='cfg'&&$('gentBox'))renderGente();};
+  function renderGente(){var box=$('gentBox');if(!box)return;if(!realOwner||!userNs||!userNs.members){box.innerHTML='<div class="empty">Solo el organizador puede ver esto.</div>';return;}
+    if(!box.firstChild)box.innerHTML='<div class="empty">Cargando…</div>';
+    Promise.all([userNs.members(),loadAll()]).then(function(r){var M=r[0]||{},D=r[1];
+      var P={},key=function(n){return canon(n||'');};
+      D.people.forEach(function(p){if(!p.name)return;var k=key(p.name),e=P[k]||(P[k]={k:k,name:p.name,sids:{},last:0,acc:[]});e.sids[p.sid]=1;if((p.at||0)>e.last){e.last=p.at||0;e.name=p.name;}});
+      var nb={};D.logs.forEach(function(l){if(l.by)nb[l.by]=(nb[l.by]||0)+1;});
+      Object.keys(M).forEach(function(uid){var pn=acctMap[uid];if(pn){var k=key(pn);(P[k]||(P[k]={k:k,name:pn,sids:{},last:0,acc:[]})).acc.push(uid);}else{P['@'+uid]={k:'@'+uid,name:'',sids:{},last:0,acc:[uid],free:true};}});
+      var RO={pending:0,owner:1,colab:2,viewer:3,blocked:4};
+      var rows=Object.keys(P).map(function(k){var e=P[k];e.n=Object.keys(e.sids).length;e.ord=e.acc.length?Math.min.apply(null,e.acc.map(function(u){return RO[M[u].role]!=null?RO[M[u].role]:5;})):6;return e;});
+      rows.sort(function(a,b){return (a.ord-b.ord)||(b.n-a.n)||String(a.name||(M[a.acc[0]]||{}).name).localeCompare(String(b.name||(M[b.acc[0]]||{}).name),'es');});
+      var ids=Object.keys(M),cnt={};ids.forEach(function(i){cnt[M[i].role]=(cnt[M[i].role]||0)+1;});
+      var names=rows.filter(function(e){return !e.free;}).map(function(e){return e.name;}).sort(function(a,b){return a.localeCompare(b,'es');});
+      var q=canon(GQ||''),vis=rows.filter(function(e){if(!q)return true;var t=canon(e.name)+' '+e.acc.map(function(u){return canon((M[u].name||'')+' '+(M[u].email||''));}).join(' ');return t.indexOf(q)>=0;});
+      var RL={owner:'👑 Organizador',colab:'✏️ Colaborador',viewer:'👀 Solo lectura',pending:'⏳ Pendiente',blocked:'🚫 Sin acceso'};
+      function accCell(u){var x=M[u];return '<div class="gacc"><span>'+esc(x.name||'—')+(u===myId?' <span class="msg">(tú)</span>':'')+'</span>'+(x.email?'<span class="msg">'+esc(x.email)+'</span>':'')+'<button class="lnk" data-glk="'+esc(u)+'" type="button" title="Cambiar la persona vinculada">🔗 '+(acctMap[u]?'cambiar':'vincular')+'</button></div>';}
+      function roleCell(u){var x=M[u];if(x.role==='owner')return '👑 Organizador';
+        if(x.role==='pending')return '<div class="gctl"><select data-gr="'+esc(u)+'"><option value="colab">✏️ Colaborador</option><option value="viewer">👀 Solo lectura</option></select><button class="go" data-gok="'+esc(u)+'" type="button">Aceptar</button><button class="s" data-gno="'+esc(u)+'" type="button">Rechazar</button></div>';
+        if(x.role==='blocked')return '<div class="gctl"><span>🚫</span><button class="s" data-gok="'+esc(u)+'" type="button">Dar acceso</button><button class="s" data-gdel="'+esc(u)+'" type="button">Borrar</button></div>';
+        return '<div class="gctl"><select data-grole="'+esc(u)+'">'+['colab','viewer'].map(function(rl){return '<option value="'+rl+'"'+(x.role===rl?' selected':'')+'>'+RL[rl]+'</option>';}).join('')+'</select><button class="s" data-gno="'+esc(u)+'" type="button">Quitar</button></div>';}
+      var h='<div class="kpis"><div class="kpi"><div class="l">🙋 Personas</div><div class="v">'+rows.filter(function(e){return !e.free;}).length+'</div></div><div class="kpi"><div class="l">🔐 Cuentas</div><div class="v">'+ids.length+'</div></div><div class="kpi"><div class="l">✅ Con acceso</div><div class="v">'+((cnt.owner||0)+(cnt.colab||0)+(cnt.viewer||0))+'</div></div><div class="kpi"><div class="l">⏳ Pendientes</div><div class="v">'+(cnt.pending||0)+'</div></div></div>';
+      h+='<input id="gQ" placeholder="Buscar persona, cuenta o email…" value="'+esc(GQ)+'" style="width:100%;margin:10px 0 8px">';
+      h+='<div class="scroll"><table class="hist reg gente"><thead><tr><th>Persona</th><th class="n">Liadas</th><th>Cuenta Google</th><th>Acceso</th><th class="n">Apuntados</th></tr></thead><tbody>';
+      vis.forEach(function(e){var n=Math.max(1,e.acc.length),pend=e.acc.some(function(u){return M[u].role==='pending';});
+        e.acc.length?e.acc.forEach(function(u,j){h+='<tr'+(pend?' class="gpend"':'')+'>'+(j===0?'<td rowspan="'+n+'">'+nameCell(e)+'</td><td class="n" rowspan="'+n+'">'+(e.free?'—':e.n)+'</td>':'')+'<td>'+(gLk===u?linkEd(u):accCell(u))+'</td><td>'+roleCell(u)+'</td><td class="n">'+(nb[u]||0)+'</td></tr>';})
+          :h+='<tr><td>'+nameCell(e)+'</td><td class="n">'+e.n+'</td><td><span class="msg">sin cuenta</span></td><td>—</td><td class="n">—</td></tr>';});
+      h+='</tbody></table></div>'+(vis.length?'':'<div class="empty">Nadie coincide con la búsqueda.</div>');
+      function nameCell(e){if(e.free)return '<span class="msg">sin vincular</span>';if(gEd===e.k)return '<div class="gctl"><input id="gNew" value="'+esc(e.name)+'" maxlength="30" style="width:150px"><button class="go" id="gOk" type="button">Guardar</button><button class="s" id="gNo" type="button">✕</button></div><div class="msg" id="gMsg" style="margin:4px 0 0;white-space:normal"></div>';
+        return '<b>'+esc(e.name)+'</b>'+hostMark(e.name)+' <button class="lnk" data-ged="'+esc(e.k)+'" type="button" title="Cambiar el nombre o unir con otra persona">✎</button>';}
+      function linkEd(u){var cur=canon(acctMap[u]||'');return '<div class="gctl"><select id="gLs"><option value="">— Sin vincular —</option>'+names.map(function(n){return '<option value="'+esc(n)+'"'+(canon(n)===cur?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'<option value="__o">✏️ Otro nombre…</option></select><input id="gLn" hidden placeholder="Nombre" style="width:120px"><button class="go" id="gLok" type="button">Guardar</button><button class="s" id="gLno" type="button">✕</button></div>';}
+      box.innerHTML=h;
+      $('gQ').oninput=function(){GQ=this.value;var c=this.selectionStart;renderGente();};
+      if(document.activeElement===document.body&&GQ){var gi=$('gQ');gi.focus();try{gi.setSelectionRange(GQ.length,GQ.length);}catch(e){}}
+      box.querySelectorAll('[data-ged]').forEach(function(b){b.onclick=function(){gEd=b.dataset.ged;gLk=null;renderGente();setTimeout(function(){var i=$('gNew');if(i){i.focus();i.select();}},50);};});
+      box.querySelectorAll('[data-glk]').forEach(function(b){b.onclick=function(){gLk=b.dataset.glk;gEd=null;renderGente();};});
+      if($('gNo'))$('gNo').onclick=function(){gEd=null;renderGente();};
+      if($('gOk')){var old=(P[gEd]||{}).name,run=function(mg){var nn=$('gNew').value.trim().replace(/\s+/g,' ');if(!nn||nn===old){gEd=null;renderGente();return;}$('gOk').disabled=true;$('gMsg').textContent=mg?'Fusionando…':'Guardando…';
+          renameGlobal(old,nn,mg).then(function(){gEd=null;PNL=null;HIST=null;say((mg?'Fusionados: ':'Nombre cambiado: ')+old+' → '+nn+'.');renderGente();},function(e){$('gOk').disabled=false;$('gMsg').innerHTML=esc((e&&e.userMsg)||('No se pudo: '+(e&&e.message||e)))+(e&&e.clash?' <button class="go" id="gMg" type="button">🔗 Fusionar</button>':'');if($('gMg'))$('gMg').onclick=function(){run(true);};});};
+        $('gOk').onclick=function(){run(false);};$('gNew').onkeydown=function(ev){if(ev.key==='Enter')run(false);if(ev.key==='Escape'){gEd=null;renderGente();}};}
+      if($('gLs')){$('gLs').onchange=function(){$('gLn').hidden=this.value!=='__o';if(!$('gLn').hidden)$('gLn').focus();};$('gLno').onclick=function(){gLk=null;renderGente();};
+        $('gLok').onclick=function(){var u=gLk,v=($('gLs').value==='__o'?$('gLn').value:$('gLs').value).trim().replace(/\s+/g,' ');names.forEach(function(n){if(v&&canon(n)===canon(v))v=n;});
+          var other=Object.keys(acctMap).filter(function(k){return k!==u&&v&&canon(acctMap[k])===canon(v);})[0];
+          if(other&&!confirm(v+' ya está vinculado a otra cuenta ('+((M[other]||{}).name||'?')+'). ¿Vincularlo también a esta?'))return;
+          $('gLok').disabled=true;(v?db.doc('accounts/'+u).set({name:v,at:Date.now(),by:'owner'}):db.doc('accounts/'+u).delete()).then(function(){if(v)acctMap[u]=v;else delete acctMap[u];logAct({act:'link',sid:'_',from:(M[u]||{}).name||'',pname:v||''});gLk=null;say(v?'Cuenta de '+((M[u]||{}).name||'')+' vinculada a '+v+'.':'Cuenta desvinculada.');renderGente();},function(e){$('gLok').disabled=false;fail(e);});};}
+      var act=function(u,a,rl){if(!userNs.memberAction){say('Recarga la página para gestionar el acceso.');return;}userNs.memberAction(u,a,rl).then(function(){setTimeout(renderGente,300);},fail);};
+      box.querySelectorAll('[data-gok]').forEach(function(b){b.onclick=function(){var u=b.dataset.gok,s=box.querySelector('[data-gr="'+u+'"]');act(u,'approve',s?s.value:'colab');};});
+      box.querySelectorAll('[data-gno]').forEach(function(b){b.onclick=function(){var u=b.dataset.gno;if(M[u].role!=='pending'&&!confirm('¿Quitar el acceso a '+(M[u].name||'esta cuenta')+'?'))return;act(u,'block');};});
+      box.querySelectorAll('[data-gdel]').forEach(function(b){b.onclick=function(){if(!confirm('¿Borrar esta cuenta de la lista?'))return;act(b.dataset.gdel,'delete');};});
+      box.querySelectorAll('[data-grole]').forEach(function(s){s.onchange=function(){act(s.dataset.grole,'role',s.value);};});
+    },function(e){box.innerHTML='<div class="empty">No se pudo cargar: '+esc(e&&e.message||e)+'</div>';});
+  }
   function renderReg(){var box=$('regBox');if(!realOwner||!userNs||!userNs.members){box.innerHTML='<div class="empty">Solo el organizador puede ver esto.</div>';return;}
     box.innerHTML='<div class="empty">Cargando registrados…</div>';
     Promise.all([userNs.members(),loadAll()]).then(function(r){var M=r[0]||{},D=r[1],ids=Object.keys(M);
