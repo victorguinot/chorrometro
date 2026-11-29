@@ -591,8 +591,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   function sessLabel(s){return sTitle(s)+', '+dmy(s.start)+' '+hhmm(s.start)+(s.end?'–'+hhmm(s.end):'');}
   function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l.push(cur);l.sort(function(a,b){return a-b;});}return l.map(function(a){return '<option value="'+a+'"'+(a===cur?' selected':'')+'>'+fmt(a)+' ml</option>';}).join('');}
   var PTABS=[['stats','📊 Estadísticas'],['places','📍 Lugares'],['medals','🏅 Medallas'],['cal','📅 Calendario'],['hist','🗂️ Historial'],['act','🕓 Actividad'],['trash','🗑️ Eliminados']];
-  var PACTS=[['log','💧 Apuntar chorros (también carga rápida)'],['edit','✏️ Editar y borrar chorros'],['people','👥 Añadir personas y marcar «se ha ido»'],['times','🧭 Editar horas y recorridos de las personas'],['places','📍 Editar lugares (nombre, tipo, ubicación)']];
-  var PERM_DEF={colab:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,places:true}},viewer:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false}}};
+  var PACTS=[['log','💧 Apuntar chorros (también carga rápida)'],['edit','✏️ Editar y borrar chorros'],['people','👥 Añadir personas y marcar «se ha ido»'],['times','🕓 Editar horas y sitios de las personas (llegada, ausencias, salida)'],['rename','✎ Cambiar el nombre de cualquier persona (sin esto, solo el suyo)'],['myloc','📍 Cambiar su propio sitio'],['move','🚶 Mover gente de sitio (a otros)'],['start','▶️ Empezar una liada cuando no hay ninguna abierta'],['restore','♻️ Recuperar cosas de Eliminados'],['places','📍 Editar lugares (nombre, tipo, ubicación, dueños)']];
+  var PERM_DEF={colab:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},viewer:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false}}};
   var PERMS=JSON.parse(JSON.stringify(PERM_DEF));
   function setPerms(x){var o=JSON.parse(JSON.stringify(PERM_DEF));if(x)['colab','viewer'].forEach(function(r){if(!x[r])return;['tabs','acts'].forEach(function(g){if(x[r][g]&&o[r][g])Object.keys(o[r][g]).forEach(function(k){if(typeof x[r][g][k]==='boolean')o[r][g][k]=x[r][g][k];});});});PERMS=o;}
   function myRole(){return (typeof realOwner!=='undefined'&&realOwner&&isOwner)?'owner':(canWrite?'colab':'viewer');}
@@ -681,7 +681,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     renderSessionBar();renderAlerts();
   }
   function startSession(){
-    if(!isOwner&&actives.length){say('Ya hay una liada en curso. Solo el organizador puede abrir otra.');return;}
+    if(!isOwner&&actives.length){say('Ya hay una liada en curso. Solo el organizador puede abrir otra.');return;}if(!isOwner&&!can('start')){say('Solo el organizador puede empezar liadas.');return;}
     if(!isOwner&&db){var b0=$('sStart');if(b0)b0.disabled=true;db.collection('sessions').where('end','==',null).get().then(function(q){if(q.docs.some(function(d){return !d.data().deleted;})){say('Ya hay una liada en curso. Solo el organizador puede abrir otra.');if(b0)b0.disabled=false;return;}startSession2();},function(){startSession2();});return;}
     startSession2();}
   function startSession2(){
@@ -749,7 +749,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(!db){ls.forEach(function(l){l.pid=toId;});for(var k in upd)b[k]=upd[k];state.people=state.people.filter(function(x){return x.id!==fromId;});saveLocal();onData();return Promise.resolve();}
     return Promise.all(ls.map(function(l){return db.doc('logs/'+l.id).update({pid:toId});})).then(function(){return Object.keys(upd).length?db.doc('people/'+toId).update(upd):null;}).then(function(){return db.doc('people/'+fromId).delete();});
   }
-  function canRen(x){if(!db||isOwner)return true;var mp=myPerson();return !!(mp&&mp.id===x.id);}
+  function canRen(x){if(!db||isOwner)return true;if(myRole()==='colab'&&can('rename'))return true;var mp=myPerson();return !!(mp&&mp.id===x.id);}
   function mergeDoc(a,b){
     var upd={};if((a.x.at||Infinity)<(b.x.at||Infinity))upd.at=a.x.at;
     if(b.x.gone&&!a.x.gone)upd.gone=null;else if(a.x.gone&&b.x.gone&&a.x.gone>b.x.gone)upd.gone=a.x.gone;
@@ -891,11 +891,12 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       if(v&&schOpen)h+='<div class="srow"><label>Inicio <input type="datetime-local" id="schS" value="'+localInput(v.start)+'"></label>'+(v.end?'<label>Fin <input type="datetime-local" id="schE" value="'+localInput(v.end)+'"></label>':'<span class="msg" style="margin:0">Sigue en curso (sin hora de fin)</span>')+'<button class="'+(schKey?'w':'go')+'" id="schGo">'+(schKey?'Guardar igualmente':'Guardar horario')+'</button>'+(schWarn?'<span class="msg" style="margin:0;color:var(--warn)">'+esc(schWarn)+'</span>':'')+'</div>';
       if(v&&!live)h+='<button id="sReo" class="go">Reabrir liada</button>';
       if(v)h+='<button id="sDel" class="w" title="Eliminar esta liada">'+(delPending===v.id?'¿Eliminar '+esc(sTitle(v))+'? Pulsa otra vez':'Eliminar liada')+'</button>';
-      if(live&&locOpen){var prs=state.people.filter(function(p){return !p.gone;});h+='<div class="srow"><span>Nueva ubicación:</span>'+locSel('lLoc')+'<input id="lName" placeholder="Nombre (p. ej. Pol)" maxlength="30" aria-label="Nueva ubicación"><label>desde <input type="datetime-local" id="lAt" min="'+localInput(v.start)+'" value="'+localInput(Date.now())+'"></label><button class="lnk" id="lAt0" type="button">desde el inicio</button><button class="go" id="lGo">Cambiar</button></div>'+
-        (prs.length?'<div class="srow mvw"><span>¿Quién se mueve? <span class="msg">(solo los marcados)</span> <button class="lnk" id="mvAll" type="button">Todos</button> · <button class="lnk" id="mvNone" type="button">Nadie</button></span><div class="mvl">'+prs.map(function(p){var on=!!(mvSel&&mvSel[p.id]===true),pl=plocAt(p,v,Date.now());return '<label class="mvi"><input type="checkbox" data-mv="'+p.id+'"'+(on?' checked':'')+'> '+esc(p.name)+(isSplit(p,v)?' <span class="msg" style="margin:0">📍'+esc(pl)+'</span>':'')+'</label>';}).join('')+'</div></div>':'');}
     }
+    if(!isOwner&&live&&db&&can('move'))h+='<button id="lBtn">'+(locOpen?'Cancelar':'🚶 Mover gente')+'</button>';
+    if(live&&locOpen&&(isOwner||can('move'))){var prs=state.people.filter(function(p){return !p.gone;});h+='<div class="srow"><span>Nueva ubicación:</span>'+locSel('lLoc')+'<input id="lName" placeholder="Nombre (p. ej. Pol)" maxlength="30" aria-label="Nueva ubicación"><label>desde <input type="datetime-local" id="lAt" min="'+localInput(v.start)+'" value="'+localInput(Date.now())+'"></label><button class="lnk" id="lAt0" type="button">desde el inicio</button><button class="go" id="lGo">Cambiar</button></div>'+
+        (prs.length?'<div class="srow mvw"><span>¿Quién se mueve? <span class="msg">(solo los marcados)</span> <button class="lnk" id="mvAll" type="button">Todos</button> · <button class="lnk" id="mvNone" type="button">Nadie</button></span><div class="mvl">'+prs.map(function(p){var on=!!(mvSel&&mvSel[p.id]===true),pl=plocAt(p,v,Date.now());return '<label class="mvi"><input type="checkbox" data-mv="'+p.id+'"'+(on?' checked':'')+'> '+esc(p.name)+(isSplit(p,v)?' <span class="msg" style="margin:0">📍'+esc(pl)+'</span>':'')+'</label>';}).join('')+'</div></div>':'');}
     if(db&&(isOwner||canWrite)){
- var showNew=(isOwner&&newOpen)||!actives.length;
+ var showNew=(isOwner&&newOpen)||(!actives.length&&(isOwner||can('start')));
       if(actives.length&&isOwner)h+='<button id="nBtn" class="'+(showNew?'':'go')+'">'+(showNew?'Cancelar':'🏁 Terminar y empezar otra')+'</button>';
       if(showNew)h+='<div class="srow"><label>Chill de '+locSel('sLoc')+'</label><input id="sName" placeholder="Nombre (p. ej. Víctor)" maxlength="30" aria-label="Nuevo lugar de la liada"><button class="go" id="sStart">'+(actives.length&&isOwner?'🏁 Terminar la actual e iniciar':'Iniciar liada')+'</button></div>';
     }
@@ -1066,7 +1067,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(!selTouched){var mp=myPerson();if(mp)sel=mp.id;else if(myAcct&&canWrite&&sel!=='__new'){sel='__new';whoNewText=myAcct;}}
     if(sel!=='__new'&&(!sel||!state.people.some(function(x){return x.id===sel;})))sel=state.people[0].id;
     var PE=pastEdit(),PS=PE?sess(viewSid):null;if(PE&&$('when')&&$('when').dataset.sid!==viewSid)whenDirty=false;var kt=($('when')&&whenDirty)?$('when').value:localInput(PE?PS.end:Date.now()),ka=$('amt')?parseFloat($('amt').value):1;
-    el.innerHTML=(PE?'<div class="pastnote">📝 Añadiendo chorros a <b>'+esc(sTitle(PS))+'</b> (terminado)</div>':'')+'<div class="lrow"><label for="who">Persona</label><button class="lnk" id="meBtn" type="button">Soy yo</button>'+(myPerson()&&isActive(viewSid)&&db?' · <button class="lnk" id="myLocBtn" type="button">📍 Cambiar mi sitio</button>':'')+'</div><select id="who">'+state.people.map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'<option value="__new"'+(sel==='__new'?' selected':'')+'>+ Otra persona (la añade a la liada)…</option>'+'</select>'+(sel==='__new'?'<input id="whoNew" list="knownDl" maxlength="40" placeholder="Nombre de la persona" style="margin-top:6px" value="'+esc(whoNewText)+'"><datalist id="knownDl">'+(known?Object.keys(known).map(function(k){return '<option value="'+esc(known[k].name)+'">';}).join(''):'')+'</datalist>':'')+
+    el.innerHTML=(PE?'<div class="pastnote">📝 Añadiendo chorros a <b>'+esc(sTitle(PS))+'</b> (terminado)</div>':'')+'<div class="lrow"><label for="who">Persona</label><button class="lnk" id="meBtn" type="button">Soy yo</button>'+(myPerson()&&isActive(viewSid)&&db&&can('myloc')?' · <button class="lnk" id="myLocBtn" type="button">📍 Cambiar mi sitio</button>':'')+'</div><select id="who">'+state.people.map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'<option value="__new"'+(sel==='__new'?' selected':'')+'>+ Otra persona (la añade a la liada)…</option>'+'</select>'+(sel==='__new'?'<input id="whoNew" list="knownDl" maxlength="40" placeholder="Nombre de la persona" style="margin-top:6px" value="'+esc(whoNewText)+'"><datalist id="knownDl">'+(known?Object.keys(known).map(function(k){return '<option value="'+esc(known[k].name)+'">';}).join(''):'')+'</datalist>':'')+
       '<div class="lrow"><label for="when">Fecha y hora</label>'+(PE?'':'<button class="lnk" id="nowBtn" type="button">Poner ahora</button>')+'</div><input id="when" type="datetime-local" data-sid="'+esc(viewSid||'')+'" value="'+kt+'"'+(PE?' min="'+localInput(PS.start)+'" max="'+localInput(PS.end)+'"':'')+'>'+(PE?'<div class="msg" style="margin-top:4px">Entre '+dmy(PS.start)+' '+hhmm(PS.start)+' y '+dmy(PS.end)+' '+hhmm(PS.end)+'</div>':'')+
       '<label for="amt">Cantidad</label><select id="amt">'+amtOptions(ka)+'</select>'+
       '<button class="p'+(warnKey&&!addBusy?' warnbtn':'')+'" id="addLog"'+(addBusy?' disabled':'')+'>'+(addBusy?'Registrando…':(warnKey?(warnLabel||'⚠ Peligro'):'Registrar chorro'))+'</button><div class="msg" id="logMsg"></div>'+
@@ -2071,7 +2072,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       var what=t.type==='log'?'<b>'+esc(t.pname)+'</b> · '+fmt(t.log.amt)+' ml a las '+hhmm(t.log.ts):'Persona <b>'+esc(t.pname)+'</b> con '+(t.logs||[]).length+' chorro'+((t.logs||[]).length===1?'':'s');
       var who=whoName(t.delBy);
       var pw=purgePend===t.id;
-      return '<div class="trow"><div>'+what+'<div class="msg" style="margin:0">Eliminado a las '+hhmm(t.del)+(dmy(t.del)!==dmy(Date.now())?' del '+dmy(t.del):'')+(who?' por '+esc(who):'')+'</div></div><div class="tbtn"><button class="s go" data-rest="'+esc(t.id)+'">Recuperar</button>'+((isOwner||!db)?'<button class="s'+(pw?' w':'')+'" data-purge="'+esc(t.id)+'">'+(pw?'¿Seguro?':'Borrar del todo')+'</button>':'')+'</div></div>';
+      return '<div class="trow"><div>'+what+'<div class="msg" style="margin:0">Eliminado a las '+hhmm(t.del)+(dmy(t.del)!==dmy(Date.now())?' del '+dmy(t.del):'')+(who?' por '+esc(who):'')+'</div></div><div class="tbtn">'+(isOwner||!db||can('restore')?'<button class="s go" data-rest="'+esc(t.id)+'">Recuperar</button>':'')+''+((isOwner||!db)?'<button class="s'+(pw?' w':'')+'" data-purge="'+esc(t.id)+'">'+(pw?'¿Seguro?':'Borrar del todo')+'</button>':'')+'</div></div>';
     }).join('')+'</div>';
   }
   function subTrash(){
@@ -2092,7 +2093,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     var b=e.target.closest?e.target.closest('button'):null;if(!b)return;
     var id=b.dataset.rest||b.dataset.purge;if(!id)return;
     var items=db?trashItems:(state.trash||[]),t=null;items.forEach(function(x){if(x.id===id)t=x;});if(!t)return;
-    if(b.dataset.rest){if(!gate(true))return;if(t.sid&&lockedPast(t.sid)){say('🔒 Esa liada ya terminó: solo el organizador puede recuperar sus cosas.');return;}b.disabled=true;opRestore(t).then(function(){say(t.type==='log'?'Chorro recuperado.':'Persona recuperada con sus chorros.');},function(e){b.disabled=false;fail(e);});return;}
+    if(b.dataset.rest){if(!gate(true))return;if(!isOwner&&!can('restore')){say('No tienes permiso para recuperar.');return;}if(t.sid&&lockedPast(t.sid)){say('🔒 Esa liada ya terminó: solo el organizador puede recuperar sus cosas.');return;}b.disabled=true;opRestore(t).then(function(){say(t.type==='log'?'Chorro recuperado.':'Persona recuperada con sus chorros.');},function(e){b.disabled=false;fail(e);});return;}
     if(purgePend!==id){purgePend=id;renderTrash();return;}
     purgePend=null;b.disabled=true;opPurge(t).then(function(){},function(e){b.disabled=false;fail(e);});
   };
@@ -2695,7 +2696,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       PTABS.map(function(t){return '<tr><td>'+t[1]+'</td>'+ck('colab','tabs',t[0])+ck('viewer','tabs',t[0])+'</tr>';}).join('')+
       '<tr><th>Acciones</th><th class="n">✏️ Colab.</th><th class="n">👀 Lectura</th></tr>'+
       PACTS.map(function(a){return '<tr><td>'+a[1]+'</td>'+ck('colab','acts',a[0])+'<td class="n msg">—</td></tr>';}).join('')+
-      '</tbody></table></div><div class="msg" id="pmMsg">Solo lectura nunca puede cambiar datos. Cambiar ubicación, finalizar o eliminar liadas, importar y quitar personas siguen siendo solo tuyos.</div>';
+      '</tbody></table></div><div class="msg" id="pmMsg">Solo lectura nunca puede cambiar datos. Terminar, reabrir, renombrar o eliminar liadas, importar y quitar personas siguen siendo solo tuyos.</div>';
     box.querySelectorAll('[data-pm]').forEach(function(c){c.onchange=function(){var p=c.dataset.pm.split('|');PERMS[p[0]][p[1]][p[2]]=c.checked;
       db.doc('meta/settings').set({perms:PERMS},{merge:true}).then(function(){logAct({act:'perms',sid:'_',what:(p[0]==='colab'?'Colaborador':'Solo lectura')+': '+(((p[1]==='tabs'?PTABS:PACTS).filter(function(x){return x[0]===p[2];})[0]||[0,p[2]])[1])+(c.checked?' ✔︎':' ✘')});$('pmMsg').textContent='Guardado. Se aplica al momento a todos.';},function(e){c.checked=!c.checked;fail(e);});};});
   }
@@ -3165,7 +3166,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
         db.doc('colors/map').onSnapshot(function(s){colMap=s.exists?(function(d){var o={};for(var k in d)o[k]=d[k];return o;})(s.data()):{};peopleSig='';onData();},function(){});
         $('statsBtn').hidden=false;watchAccess();loadMine();
         $('scRow').hidden=false;scLabel();
-        db.doc('meta/settings').onSnapshot(function(s){var x=s.exists?s.data():null;npOrg=(x&&x.notif)||null;npLoad();setPerms(x&&x.perms);syncTabs();if(curTab==='cfg')renderPermsBox();},function(){});
+        db.doc('meta/settings').onSnapshot(function(s){var x=s.exists?s.data():null;npOrg=(x&&x.notif)||null;npLoad();setPerms(x&&x.perms);syncTabs();if(curTab==='cfg')renderPermsBox();try{renderSessionBar();renderForm();renderPeople();}catch(e){}},function(){});
         if(isOwner){$('histBtn').hidden=false;$('shareBtn').hidden=false;$('bkBtn').hidden=false;$('actBtn').hidden=false;$('scRow').hidden=false;$('trashBtn').hidden=false;$('copyCsv').hidden=false;db.doc('meta/settings').onSnapshot(function(s){var x=s.exists?s.data():null;autoH=(x&&x.autoCloseH)||0;renderSessionBar();autoCheck();},function(){});}
       });
     });
