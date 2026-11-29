@@ -1124,9 +1124,9 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     var d=tDraft,h='<div class="tedit"><div class="tgrid">'+fld('Llegada','data-tk="at"',d.at);
     d.away.forEach(function(x,i){h+='<div class="tab">'+fld('Ausencia '+(i+1)+' · se fue','data-tk="f" data-ti="'+i+'"',x.f,'<button class="lnk" data-tdel="'+i+'">Quitar ausencia</button>')+fld('Volvió','data-tk="t" data-ti="'+i+'"',x.t)+'</div>';});
     if(d.gone)h+='<div class="tab">'+fld('Se fue (sigue fuera)','data-tk="gone"',d.gone,'<button class="lnk" data-tdel="gone">Marcar que sigue</button>')+'</div>';
-    h+='</div><div class="tsit"><div class="tl"><b>📍 Sitios aparte del grupo</b></div><div class="msg" style="margin:0 0 4px">Fuera de estos tramos, '+esc(p.name)+' va con el recorrido de la liada ('+esc(locPath(sess(viewSid))||'—')+').</div>'+
+    h+='</div><div class="tsit"><div class="tl"><b>📍 Cambios de sitio</b></div><div class="msg" style="margin:0 0 4px">Fuera de estos tramos, '+esc(p.name)+' está en el sitio donde arrancó la liada. Para su recorrido completo usa 🧭 Recorrido.</div>'+
       (d.segs||[]).map(function(x,i){return '<div class="tseg"><input list="locDl" data-sk="loc" data-si="'+i+'" maxlength="30" placeholder="Sitio" value="'+esc(x.loc)+'"><label>desde <input type="datetime-local" data-sk="f" data-si="'+i+'" value="'+localInput(x.f)+'"></label><label>hasta <input type="datetime-local" data-sk="t" data-si="'+i+'" value="'+(x.t?localInput(x.t):'')+'"></label><button class="lnk" data-sdel="'+i+'">Quitar</button></div>';}).join('')+
-      '<button class="s" data-sadd="1">+ Añadir sitio</button><span class="msg" style="margin:0 0 0 8px">Deja «hasta» vacío si no volvió con el grupo.</span><datalist id="locDl">'+allLocs().map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist></div>'+
+      '<button class="s" data-sadd="1">+ Añadir sitio</button><span class="msg" style="margin:0 0 0 8px">Deja «hasta» vacío si se quedó allí.</span><datalist id="locDl">'+allLocs().map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist></div>'+
       (d.err?'<div class="msg" style="color:var(--warn)">'+esc(d.err)+'</div>':'')+'<div class="tbtns"><button class="s" data-tadd="1">+ Añadir ausencia</button><span style="flex:1"></span><button class="s" data-tcancel="1">Cancelar</button><button class="s go" data-tsave="1">Guardar</button></div></div>';
     return h;
   }
@@ -1679,7 +1679,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     function draw(){
       m.hidden=false;
       m.innerHTML='<div class="sm-card recc"><div class="sm-head"><b>🧭 Recorrido de '+esc(p.name)+'</b><button class="s" id="recX" type="button">✕</button></div>'+
-        '<div class="msg" style="margin:0 0 8px">Cada fila es un sitio y la hora en que llegó. Recorrido del grupo: '+esc(locPath(se)||'—')+'.</div>'+
+        '<div class="msg" style="margin:0 0 8px">Cada fila es un sitio y la hora en que '+esc(p.name)+' llegó. Sitios de esta liada: '+esc(locs.slice(0,nHere).join(', ')||'—')+'.</div>'+
         rows.map(function(r,i){return '<div class="recr"><span class="rtn">'+(i+1)+'.</span><select data-rcl="'+i+'"><optgroup label="En esta liada">'+locs.slice(0,nHere).map(function(l){return '<option'+(nrm(l)===nrm(r.loc)?' selected':'')+'>'+esc(l)+'</option>';}).join('')+'</optgroup>'+(locs.length>nHere?'<optgroup label="Otros sitios">'+locs.slice(nHere).map(function(l){return '<option'+(nrm(l)===nrm(r.loc)?' selected':'')+'>'+esc(l)+'</option>';}).join('')+'</optgroup>':'')+'<option value="__n">✏️ Otro sitio…</option></select>'+
           (i===0?'<span class="msg" style="margin:0">llegó</span>':'')+'<input type="datetime-local" data-rct="'+i+'" value="'+localInput(r.f)+'">'+
           (rows.length>1?'<button class="s" data-rcd="'+i+'" type="button" title="Quitar">🗑</button>':'')+'</div>';}).join('')+
