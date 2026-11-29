@@ -2549,22 +2549,24 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   }
   $('shareBtn').onclick=openShare;
   /* copia de seguridad */
-  function pagedAll(coll,field){
+  var bkN=0,bkBusy=null;
+  function withTO(pr,ms,what){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout '+what));},ms);pr.then(function(v){clearTimeout(t);res(v);},function(e){clearTimeout(t);rej(e);});});}
+  function pagedAll(coll,field,prog){
     var out=[];
-    function page(after){var q=db.collection(coll).orderBy(field);if(after!=null)q=q.where(field,'>',after);
-      return q.limit(1000).get().then(function(s){s.docs.forEach(function(d){var o={_id:d.id},x=d.data();for(var k in x)o[k]=x[k];out.push(o);});if(s.docs.length===1000)return page(s.docs[999].data()[field]);return out;});}
+    function page(after){var q=db.collection(coll).orderBy(field);if(after!=null)q=q.startAfter(after);
+      return withTO(q.limit(2000).get({source:'server'}).catch(function(){return q.limit(2000).get();}),45000,coll).then(function(s){s.docs.forEach(function(d){var o={_id:d.id},x=d.data();for(var k in x)o[k]=x[k];out.push(o);});if(prog)prog(s.docs.length);if(s.docs.length===2000)return page(s.docs[1999]);return out;});}
     return page(null);
   }
   $('bkBtn').onclick=function(){
-    var b=this;b.disabled=true;b.textContent='Preparando…';
-    var job=db?Promise.all([pagedAll('sessions','start'),pagedAll('people','at'),pagedAll('logs','ts'),pagedAll('trash','del'),pagedAll('activity','at'),db.doc('colors/map').get(),db.doc('aliases/map').get(),db.doc('meta/settings').get()]).then(function(r){
+    var b=this;b.disabled=true;b.textContent='Preparando…';bkN=0;var pg=function(n){bkN+=n;b.textContent='Preparando… '+bkN.toLocaleString('es-ES')+' registros';};
+    var job=db?Promise.all([pagedAll('sessions','start',pg),pagedAll('people','at',pg),pagedAll('logs','ts',pg),pagedAll('trash','del',pg),pagedAll('activity','at',pg),withTO(db.doc('colors/map').get(),20000,'colors/map').catch(function(){return {exists:false};}),withTO(db.doc('aliases/map').get(),20000,'aliases/map').catch(function(){return {exists:false};}),withTO(db.doc('meta/settings').get(),20000,'meta/settings').catch(function(){return {exists:false};})]).then(function(r){
       function one(sn){if(!sn.exists)return null;var o={},x=sn.data();for(var k in x)o[k]=x[k];return o;}
       return {app:'Chorrómetro',exportado:new Date().toISOString(),sessions:r[0],people:r[1],logs:r[2],trash:r[3],activity:r[4],colors:one(r[5]),aliases:one(r[6]),settings:one(r[7])};
     }):Promise.resolve({app:'Chorrómetro',exportado:new Date().toISOString(),local:state});
     job.then(function(data){
       var d=new Date(),fn='chorrometro-copia-'+d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'.json';
       return saveFile(fn,new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
-    }).then(function(){b.disabled=false;b.textContent='💾 Copia de seguridad';},function(){b.disabled=false;b.textContent='💾 Copia de seguridad';say('No se pudo preparar la copia de seguridad.');});
+    }).then(function(){b.disabled=false;b.textContent='💾 Copia de seguridad';},function(e){b.disabled=false;b.textContent='💾 Copia de seguridad';say(/timeout/.test(e&&e.message||'')?'La copia tarda demasiado (¿conexión lenta?). Vuelve a intentarlo o descarga la copia automática de Firebase → Storage → backups/.':'No se pudo preparar la copia: '+(e&&e.message||e));});
   };
   /* ver como usuario */
   var realOwner=false;
