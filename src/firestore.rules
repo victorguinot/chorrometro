@@ -74,8 +74,8 @@ service cloud.firestore {
     }
     // Datos del Chorrómetro
     match /{col}/{doc} {
-      allow read: if isMember() && col != 'members' && col != 'meta' && col != 'push' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash';
-      allow write: if canWrite() && col != 'members' && col != 'meta' && col != 'push' && col != 'sessions' && col != 'people' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash';
+      allow read: if isMember() && col != 'members' && col != 'meta' && col != 'push' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash' && col != 'lasts';
+      allow write: if canWrite() && col != 'members' && col != 'meta' && col != 'push' && col != 'sessions' && col != 'people' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash' && col != 'lasts';
     }
   }
 }

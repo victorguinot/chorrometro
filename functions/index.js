@@ -31,26 +31,37 @@ async function send(uid, tokens, msg) {
   if (bad.length) await db.doc('push/' + uid).update({ tokens: admin.firestore.FieldValue.arrayRemove(...bad) });
 }
 
+/* Resumen compacto por liada (lasts/{sid}): último chorro de cada persona (l) y datos de cada persona (p).
+   Lo mantienen los disparadores de logs y people, así «avisos» lee 1 documento por liada y minuto en vez de todos los chorros. */
+const pick = (x) => ({ name: x.name || '', at: x.at || 0, gone: x.gone || null, away: x.away || [], moves: x.moves || [] });
+async function rebuildLasts(sid) {
+  const [pSnap, lSnap] = await Promise.all([db.collection('people').where('sid', '==', sid).get(), db.collection('logs').where('sid', '==', sid).select('pid', 'ts').get()]);
+  const l = {}, p = {}, now = Date.now();
+  lSnap.docs.forEach((d) => { const x = d.data(); if (x.pid && x.ts && x.ts <= now + 60000 && (!l[x.pid] || x.ts > l[x.pid])) l[x.pid] = x.ts; });
+  pSnap.docs.forEach((d) => { p[d.id] = pick(d.data()); });
+  await db.doc('lasts/' + sid).set({ l, p, at: now });
+  return { l, p };
+}
 exports.avisos = onSchedule({ schedule: 'every 1 minutes', region: REGION, timeZone: 'Europe/Madrid', retryCount: 0 }, async () => {
+  const sesSnap = await db.collection('sessions').where('end', '==', null).get();
+  const active = sesSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => !s.deleted);
+  if (!active.length) return;
   const pushSnap = await db.collection('push').get();
   const subs = pushSnap.docs.map((d) => ({ uid: d.id, ...d.data() })).filter((x) => (x.tokens || []).length && (x.toca !== false || x.mucho !== false));
-  // (sigue aunque nadie tenga avisos: hace falta para la salida automática)
-  const sesSnap = await db.collection('sessions').orderBy('start', 'desc').limit(10).get();
-  const active = sesSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => !s.end && !s.deleted);
-  if (!active.length) return;
-  const [accSnap, alSnap] = await Promise.all([db.collection('accounts').get(), db.doc('aliases/map').get()]);
-  const acc = {}; accSnap.docs.forEach((d) => { if (d.data().name) acc[d.id] = d.data().name; });
-  const al = alSnap.exists ? alSnap.data() : {};
+  const acc = {}; let al = {};
+  if (subs.length) {
+    const [accDocs, alSnap] = await Promise.all([db.getAll(...subs.map((x) => db.doc('accounts/' + x.uid))), db.doc('aliases/map').get()]);
+    accDocs.forEach((d) => { if (d.exists && d.data().name) acc[d.id] = d.data().name; });
+    al = alSnap.exists ? alSnap.data() : {};
+  }
   const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
   const now = Date.now();
   for (const S of active) {
     const want = subs.filter((x) => acc[x.uid]);
-    const [pSnap, lSnap] = await Promise.all([
-      db.collection('people').where('sid', '==', S.id).get(),
-      db.collection('logs').where('sid', '==', S.id).get()
-    ]);
-    const last = {}; lSnap.docs.forEach((d) => { const l = d.data(); if (l.ts && l.ts <= now && (!last[l.pid] || l.ts > last[l.pid])) last[l.pid] = l.ts; });
-    const people = pSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const sn = await db.doc('lasts/' + S.id).get();
+    const L = sn.exists && sn.data().p ? sn.data() : await rebuildLasts(S.id);
+    const last = L.l || {};
+    const people = Object.keys(L.p || {}).map((id) => ({ id, ...L.p[id] }));
     // Salida automática: 6 h sin apuntar nada → se fue media hora después de su último chorro
     for (const p of people) {
       if (p.gone || (p.away || []).some((a) => a.f <= now && !a.t)) continue;
@@ -152,8 +163,30 @@ async function recomputeAccess(withLogs) {
   if (n) await batch.commit();
   return n;
 }
-exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: REGION }, async () => { await recomputeAccess(false); });
-exports.accesoLiadas = onDocumentWritten({ document: 'sessions/{id}', region: REGION }, async () => { await recomputeAccess(false); });
+exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: REGION }, async (ev) => {
+  const id = ev.params.id, b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
+  // resumen para «avisos»
+  if (a && a.sid) await db.doc('lasts/' + a.sid).set({ p: { [id]: pick(a) } }, { mergeFields: ['p.' + id] });
+  if (b && b.sid && (!a || a.sid !== b.sid)) await db.doc('lasts/' + b.sid).update({ ['p.' + id]: admin.firestore.FieldValue.delete() }).catch(() => {});
+  // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
+  if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);
+});
+exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION }, async (ev) => {
+  const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
+  const pairs = new Set(); [b, a].forEach((x) => { if (x && x.sid && x.pid) pairs.add(x.sid + '|' + x.pid); });
+  if (a && b && a.sid === b.sid && a.pid === b.pid && a.ts === b.ts) return;
+  for (const k of pairs) {
+    const [sid, pid] = k.split('|');
+    const q = await db.collection('logs').where('sid', '==', sid).where('pid', '==', pid).select('ts').get();
+    let m = 0; const now = Date.now(); q.docs.forEach((d) => { const t = d.data().ts; if (t && t <= now + 60000 && t > m) m = t; });
+    if (m) await db.doc('lasts/' + sid).set({ l: { [pid]: m } }, { mergeFields: ['l.' + pid] }); else await db.doc('lasts/' + sid).update({ ['l.' + pid]: admin.firestore.FieldValue.delete() }).catch(() => {});
+  }
+});
+exports.accesoLiadas = onDocumentWritten({ document: 'sessions/{id}', region: REGION }, async (ev) => {
+  const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
+  if (a && b && (a.end || null) === (b.end || null) && (a.deleted || null) === (b.deleted || null)) return; // cambios de nombre o sitio no afectan al acceso
+  await recomputeAccess(false);
+});
 exports.accesoCuentas = onDocumentWritten({ document: 'accounts/{id}', region: REGION }, async () => { await recomputeAccess(false); });
 exports.accesoMiembros = onDocumentWritten({ document: 'members/{id}', region: REGION }, async () => { await recomputeAccess(false); });
-exports.accesoRevision = onSchedule({ schedule: 'every 30 minutes', region: REGION, timeZone: 'Europe/Madrid', retryCount: 0 }, async () => { const n = await recomputeAccess(true); console.log('acceso actualizado', n); });
+exports.accesoRevision = onSchedule({ schedule: 'every 6 hours', region: REGION, timeZone: 'Europe/Madrid', retryCount: 0 }, async () => { const n = await recomputeAccess(true); console.log('acceso actualizado', n); });

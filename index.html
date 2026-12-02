@@ -3116,7 +3116,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
           return db.doc('people/'+d.id).update({gone:g}).then(function(){logAct({act:'gone',pname:p.name,sid:sid,auto:true});});}));});
     })).then(function(){leaveBusy=false;},function(){leaveBusy=false;});
   }
-  setInterval(autoLeave,60000);setTimeout(autoLeave,8000);
+  setInterval(autoLeave,15*60000);setTimeout(autoLeave,20000);
   function autoCheck(){
     if(!db||!isOwner||!canWrite||!autoH||!actives.length||autoBusy)return;
     autoBusy=true;
