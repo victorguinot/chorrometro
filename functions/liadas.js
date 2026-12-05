@@ -18,6 +18,13 @@ function horaMadrid(ms) {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
+/* «Nombre que le pusiste (o el automático), dd/mm/aaaa» con la fecha de inicio, como en la app. */
+function nombreLiada(sesion) {
+  if (!sesion) return '';
+  const nombre = sesion.title || sesion.name || 'Liada', ini = horaMadrid(sesion.start);
+  return ini ? `${nombre}, ${ini.slice(8, 10)}/${ini.slice(5, 7)}/${ini.slice(0, 4)}` : nombre;
+}
+
 function numero(x) {
   if (x === null || x === undefined || x === '') return '';
   const v = Number(String(x).replace(',', '.'));
@@ -69,7 +76,7 @@ function construirFilas(datos) {
       if (log.ts === null || log.ts === undefined) return;
     }
     filas.push([
-      sid || '', (sesion && (sesion.title || sesion.name)) || '', // el nombre que le pusiste; si no, el automático
+      sid || '', nombreLiada(sesion),
       horaMadrid(sesion ? sesion.start : null), horaMadrid(sesion ? sesion.end : null),
       persona ? nombrePersona(persona) : '', horaMadrid(log.ts),
       numero(log.amt), nombreLugar(log.loc, log, persona, sesion), numero(log.temp)
