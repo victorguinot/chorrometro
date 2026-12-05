@@ -350,6 +350,8 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 .calList{display:flex;flex-direction:column;gap:6px;margin-top:12px}.calRow{display:flex;align-items:center;gap:10px;width:100%;margin:0;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;cursor:pointer}.calRow i{width:10px;height:10px;border-radius:50%;flex:none}.calRow>span:nth-child(2){flex:1}.calRow .n{white-space:nowrap;font-size:13px}
 @media (max-width:600px){.calCell{min-height:58px;padding:2px}.calMl{display:none}.calEv{font-size:0;padding:0;height:6px;border-left-width:0}.calEv[data-cs]{background:var(--c)}}
 .reg td,.reg th{white-space:nowrap}.reg a{color:inherit}
+.go .msg{color:inherit;opacity:.85}
+.quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
 .wholoc{font-size:13px;color:var(--mut);margin:4px 0 0;min-height:1em}.wholoc .lnk{font-size:13px}
 .gente td{vertical-align:top}.gente .gacc{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.gente .gacc .msg{margin:0;font-size:12px}.gente .gctl{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.gente .gctl select,.gente .gctl input,.gente .gctl button{width:auto;margin:0;padding:4px 8px;font-size:14px}.gente .lnk{background:none;border:0;color:var(--accent,#4fc3d5);cursor:pointer;padding:0 2px;font-size:13px;width:auto;margin:0}.gente tr.gpend td{background:rgba(255,190,60,.08)}
 .cfg h3{margin:18px 0 4px}.cfg h3:first-child{margin-top:0}.cfgRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 4px}.cfgRow>button{width:auto;margin:0}.cfgRow #qrBox{flex-basis:100%}
@@ -592,7 +594,10 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   function getLog(id){for(var i=0;i<state.logs.length;i++)if(state.logs[i].id===id)return state.logs[i];return null;}
   function sess(id){for(var i=0;i<sessions.length;i++)if(sessions[i].id===id)return sessions[i];return null;}
   function sessLabel(s){return sTitle(s)+', '+dmy(s.start)+' '+hhmm(s.start)+(s.end?'–'+hhmm(s.end):'');}
-  function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l.push(cur);l.sort(function(a,b){return a-b;});}return l.map(function(a){return '<option value="'+a+'"'+(a===cur?' selected':'')+'>'+fmt(a)+' ml</option>';}).join('');}
+  function usualAmt(pid){var p=pById(pid),k=p&&canon(p.name),c={},best=null,bn=0,last=null,lt=0;var src=state.logs.filter(function(l){return l.pid===pid;});if(!src.length&&k&&HIST&&HIST.logs){var ids={};HIST.people.forEach(function(q){if(q.name&&canon(q.name)===k)ids[q.id]=1;});src=HIST.logs.filter(function(l){return ids[l.pid];});}
+  src.forEach(function(l){var a=l.amt;c[a]=(c[a]||0)+1;if(c[a]>bn||(c[a]===bn&&l.ts>lt)){bn=c[a];best=a;}if(l.ts>lt){lt=l.ts;last=a;}});return best!=null?best:1;}
+var amtTouched=false;
+function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l.push(cur);l.sort(function(a,b){return a-b;});}return l.map(function(a){return '<option value="'+a+'"'+(a===cur?' selected':'')+'>'+fmt(a)+' ml</option>';}).join('');}
   var PTABS=[['stats','📊 Estadísticas'],['places','📍 Lugares'],['medals','🏅 Medallas'],['cal','📅 Calendario'],['hist','🗂️ Historial'],['act','🕓 Actividad'],['trash','🗑️ Eliminados']];
   var PACTS=[['log','💧 Apuntar chorros (también carga rápida)'],['edit','✏️ Editar y borrar chorros'],['people','👥 Añadir personas y marcar «se ha ido»'],['times','🕓 Editar horas y sitios de las personas (llegada, ausencias, salida)'],['rename','✎ Cambiar el nombre de cualquier persona (sin esto, solo el suyo)'],['myloc','📍 Cambiar su propio sitio'],['move','🚶 Mover gente de sitio (a otros)'],['start','▶️ Empezar una liada cuando no hay ninguna abierta'],['restore','♻️ Recuperar cosas de Eliminados'],['places','📍 Editar lugares (nombre, tipo, ubicación, dueños)']];
   var PERM_DEF={colab:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},viewer:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false}}};
@@ -621,6 +626,17 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(db){db.collection('activity').doc().set(o).catch(function(){});}
     else{(state.activity=state.activity||[]).push(o);saveLocal();renderAct();}
   }
+  var skipAsk=null;
+  function askLoc(P,se,ts,why){return new Promise(function(res,rej){var m=$('shareModal'),cur=plocAt(P,se,ts)||'',sp=nowSpots(se),seen={};sp.forEach(function(x){seen[nrm(x.loc)]=1;});
+    var others=[];mainPath(se).concat(sidePlaces(se)).forEach(function(l){if(l&&!seen[nrm(l)]){seen[nrm(l)]=1;others.push(l);}});
+    var done=function(v){m.hidden=true;m.innerHTML='';if(v==null)rej(new Error('cancel'));else res(v);};
+    m.innerHTML='<div class="sm-card"><div class="sm-head"><b>📍 ¿Dónde está '+esc(P.name)+'?</b><button class="s" id="alX" type="button">Cancelar</button></div><div class="msg" style="margin:0 0 10px">'+esc(why)+'. Elige dónde está para apuntar bien el chorro.</div>'+
+      sp.map(function(x,i){return '<button class="'+(nrm(x.loc)===nrm(cur)||(!cur&&!i)?'go':'s')+'" data-al="'+esc(x.loc)+'" type="button" style="display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px"><b>'+esc(x.loc)+'</b>'+hostMark(x.loc)+' <span class="msg">· '+x.names.length+' '+(x.names.length===1?'persona':'personas')+': '+esc(x.names.slice(0,6).join(', '))+(x.names.length>6?'…':'')+'</span></button>';}).join('')+
+      (others.length?'<div class="msg" style="margin:6px 0 4px">Otros sitios de la liada</div><div class="cfgRow" style="flex-wrap:wrap;gap:6px">'+others.map(function(l){return '<button class="s" data-al="'+esc(l)+'" type="button" style="width:auto">'+esc(l)+'</button>';}).join('')+'</div>':'')+
+      '<div class="cfgRow" style="gap:6px;margin-top:8px"><input id="alN" placeholder="Otro sitio…" maxlength="40" style="flex:1"><button class="s" id="alOk" type="button" style="width:auto">OK</button></div></div>';
+    m.hidden=false;m.onclick=function(e){if(e.target===m)done(null);};$('alX').onclick=function(){done(null);};
+    m.querySelectorAll('[data-al]').forEach(function(b){b.onclick=function(){done(b.dataset.al);};});
+    $('alOk').onclick=function(){var v=$('alN').value.trim().replace(/\s+/g,' ');if(v)done(v);};$('alN').onkeydown=function(e){if(e.key==='Enter')$('alOk').click();};});}
   function nowSpots(se){var now=Date.now(),g={},ord=[];state.people.forEach(function(p){if(!presentAt(p,se,now))return;var l=plocAt(p,se,now);if(!l)return;var k=nrm(l);if(!g[k]){g[k]={loc:l,names:[]};ord.push(k);}g[k].names.push(p.name);});
     return ord.map(function(k){return g[k];}).sort(function(a,b){return b.names.length-a.names.length;});}
   function askSpot(n,spots){return new Promise(function(res,rej){var m=$('shareModal'),done=function(v){m.hidden=true;m.innerHTML='';if(v==null){var e=new Error('cancel');e.cancel=true;rej(e);}else res(v);};
@@ -1063,6 +1079,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
         var b=$('addLog');if(b){clearWarn();b.click();}
         setTimeout(function(){var b2=$('addLog');if(b2&&b2.classList.contains('warnbtn')){busy=false;var g=$('qaGo');if(g){g.disabled=false;g.textContent=b2.textContent+' · registrar igualmente';g.onclick=function(){g.disabled=true;g.textContent='Registrando…';b2.click();setTimeout(function(){m.hidden=true;m.innerHTML='';},700);};}var lm=$('logMsg');if(lm&&$('qaMsg'))$('qaMsg').textContent=lm.textContent;return;}m.hidden=true;m.innerHTML='';},250);};}
     draw();}
+  function refreshQuick(){var q=$('quickMe'),me=myPerson();if(q&&me)q.textContent='💧 Apuntar mi chorro ahora · '+fmt(usualAmt(me.id))+' ml';var w=$('who');if(!amtTouched&&w&&w.value&&w.value!=='__new'&&$('amt')&&!addBusy){var ua=usualAmt(w.value);if(parseFloat($('amt').value)!==ua)$('amt').innerHTML=amtOptions(ua);}}
   function updWhoLoc(){var el=$('whoLoc');if(!el)return;var se=sess(viewSid),w=$('who'),p=w&&pById(w.value),now=Date.now();
     if(!se||!p||!isActive(viewSid)||p.gone){el.innerHTML='';return;}
     var l=plocAt(p,se,now)||'',me=myPerson(),mine=me&&me.id===p.id,canC=db&&((mine&&can('myloc'))||isOwner||can('move')||can('times'));
@@ -1074,8 +1091,9 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(!state.people.length){el.innerHTML='<div class="empty">Añade primero una persona.</div>';return;}
     if(!selTouched){var mp=myPerson();if(mp)sel=mp.id;else if(myAcct&&canWrite&&sel!=='__new'){sel='__new';whoNewText=myAcct;}}
     if(sel!=='__new'&&(!sel||!state.people.some(function(x){return x.id===sel;})))sel=state.people[0].id;
-    var PE=pastEdit(),PS=PE?sess(viewSid):null;if(PE&&$('when')&&$('when').dataset.sid!==viewSid)whenDirty=false;var kt=($('when')&&whenDirty)?$('when').value:localInput(PE?PS.end:Date.now()),ka=$('amt')?parseFloat($('amt').value):1;
-    el.innerHTML=(PE?'<div class="pastnote">📝 Añadiendo chorros a <b>'+esc(sTitle(PS))+'</b> (terminado)</div>':'')+'<div class="lrow"><label for="who">Persona</label><button class="lnk" id="meBtn" type="button">Soy yo</button>'+'</div><select id="who">'+state.people.map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'<option value="__new"'+(sel==='__new'?' selected':'')+'>+ Otra persona (la añade a la liada)…</option>'+'</select><div class="wholoc" id="whoLoc"></div>'+(sel==='__new'?'<input id="whoNew" list="knownDl" maxlength="40" placeholder="Nombre de la persona" style="margin-top:6px" value="'+esc(whoNewText)+'"><datalist id="knownDl">'+(known?Object.keys(known).map(function(k){return '<option value="'+esc(known[k].name)+'">';}).join(''):'')+'</datalist>':'')+
+    var PE=pastEdit(),PS=PE?sess(viewSid):null;if(PE&&$('when')&&$('when').dataset.sid!==viewSid)whenDirty=false;var kt=($('when')&&whenDirty)?$('when').value:localInput(PE?PS.end:Date.now()),ka=($('amt')&&amtTouched)?parseFloat($('amt').value):(sel&&sel!=='__new'?usualAmt(sel):($('amt')?parseFloat($('amt').value):1));
+    var qme=myPerson(),qok=qme&&!PE&&isActive(viewSid)&&(!db||can('log'));
+    el.innerHTML=(PE?'<div class="pastnote">📝 Añadiendo chorros a <b>'+esc(sTitle(PS))+'</b> (terminado)</div>':'')+(qok?'<button class="p quickme" id="quickMe" type="button">💧 Apuntar mi chorro ahora · '+fmt(usualAmt(qme.id))+' ml</button><div class="msg" style="margin:4px 0 12px;text-align:center">Un toque: '+esc(qme.name)+', a esta hora y tu cantidad habitual. Para otra cosa, usa el formulario de abajo.</div>':'')+'<div class="lrow"><label for="who">Persona</label><button class="lnk" id="meBtn" type="button">Soy yo</button>'+'</div><select id="who">'+state.people.map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'<option value="__new"'+(sel==='__new'?' selected':'')+'>+ Otra persona (la añade a la liada)…</option>'+'</select><div class="wholoc" id="whoLoc"></div>'+(sel==='__new'?'<input id="whoNew" list="knownDl" maxlength="40" placeholder="Nombre de la persona" style="margin-top:6px" value="'+esc(whoNewText)+'"><datalist id="knownDl">'+(known?Object.keys(known).map(function(k){return '<option value="'+esc(known[k].name)+'">';}).join(''):'')+'</datalist>':'')+
       '<div class="lrow"><label for="when">Fecha y hora</label>'+(PE?'':'<button class="lnk" id="nowBtn" type="button">Poner ahora</button>')+'</div><input id="when" type="datetime-local" data-sid="'+esc(viewSid||'')+'" value="'+kt+'"'+(PE?' min="'+localInput(PS.start)+'" max="'+localInput(PS.end)+'"':'')+'>'+(PE?'<div class="msg" style="margin-top:4px">Entre '+dmy(PS.start)+' '+hhmm(PS.start)+' y '+dmy(PS.end)+' '+hhmm(PS.end)+'</div>':'')+
       '<label for="amt">Cantidad</label><select id="amt">'+amtOptions(ka)+'</select>'+
       '<button class="p'+(warnKey&&!addBusy?' warnbtn':'')+'" id="addLog"'+(addBusy?' disabled':'')+'>'+(addBusy?'Registrando…':(warnKey?(warnLabel||'⚠ Peligro'):'Registrar chorro'))+'</button><div class="msg" id="logMsg"></div>'+
@@ -1083,7 +1101,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       '<button class="lnk" id="bulkBtn" type="button">'+(bulkOpen?'Cerrar carga rápida':'⚡ Carga rápida de varios chorros')+'</button>'+
       (bulkOpen&&sel!=='__new'?'<div class="bulk"><div class="msg" style="margin:0">Chorros sin apuntar de <b>'+esc(name(sel))+'</b>. Uno por línea (o separados por comas): cantidad y hora. Para otro día, pon una línea <b>D+1</b>, <b>D+2</b>… (o la fecha, <b>10/11</b>) y los de debajo irán a ese día; también vale en la misma línea: <b>D+2 1 18:00</b>.</div><textarea id="bulkTx" placeholder="0,75 21:30&#10;1 22:15&#10;D+1&#10;0,5 13:40&#10;1 18:00">'+esc(bulkText)+'</textarea><button class="s" id="bulkChk" type="button">Revisar</button><div id="bulkPrev"></div></div>':'');
     if($('whoNew'))$('whoNew').oninput=function(){whoNewText=this.value;};
-    $('who').onchange=function(e){sel=e.target.value;updWhoLoc();selTouched=true;clearWarn();if(sel==='__new'){if(known===null)loadKnown();renderForm();if($('whoNew'))$('whoNew').focus();return;}if(bulkOpen){bulkPlan=null;renderForm();}};$('amt').onchange=clearWarn;
+    $('who').onchange=function(e){sel=e.target.value;updWhoLoc();if(!amtTouched&&sel&&sel!=='__new'&&$('amt')){var ua=usualAmt(sel);$('amt').innerHTML=amtOptions(ua);}selTouched=true;clearWarn();if(sel==='__new'){if(known===null)loadKnown();renderForm();if($('whoNew'))$('whoNew').focus();return;}if(bulkOpen){bulkPlan=null;renderForm();}};$('amt').onchange=clearWarn;
     updWhoLoc();
     $('meBtn').onclick=function(){myPick=name(sel);scLabel();try{localStorage.setItem('fichajes-me',myPick);}catch(e){}selTouched=false;var pk=myPick;if(db&&myId){db.doc('accounts/'+myId).set({name:pk,at:Date.now()}).then(function(){showUndo('Hecho: tu cuenta queda vinculada a '+pk+'. Saldrás preseleccionado y tus registros aparecerán como '+pk+' en todos tus dispositivos.',null);},function(){showUndo('Guardado solo en este dispositivo: saldrás como '+pk+'.',null);});}else showUndo('Hecho: saldrás como '+pk+' en este dispositivo.',null);};
     $('when').oninput=function(){whenDirty=true;};
@@ -1091,6 +1109,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if($('myCh'))loadMyCh();
     $('bulkBtn').onclick=function(){bulkOpen=!bulkOpen;bulkPlan=null;renderForm();if(bulkOpen&&$('bulkTx'))$('bulkTx').focus();};
     if($('bulkTx')){$('bulkTx').oninput=function(){bulkText=this.value;bulkPlan=null;$('bulkPrev').innerHTML='';};$('bulkChk').onclick=bulkCheck;if(bulkPlan)bulkShow();}
+    $('amt').addEventListener('change',function(){amtTouched=true;});
+    if($('quickMe'))$('quickMe').onclick=function(){var me=myPerson();if(!me||addBusy)return;sel=me.id;selTouched=true;$('who').value=me.id;updWhoLoc();whenDirty=false;$('when').value=localInput(Date.now());var ua=usualAmt(me.id);$('amt').innerHTML=amtOptions(ua);amtTouched=false;clearWarn();$('addLog').click();};
     if($('nowBtn'))$('nowBtn').onclick=function(){whenDirty=false;$('when').value=localInput(Date.now());};
     $('addLog').onclick=function(){
       if(addBusy)return;
@@ -1116,13 +1136,20 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       }
       var capNote=(cap&&!over&&ntot>=cap*0.8)?' Atención: '+name(pid)+' lleva '+fmt(ntot)+' de '+fmt(cap)+' ml.':'';
       clearWarn();
+      var P0=pById(pid),SE0=sess(viewSid);
+      if(P0&&SE0&&isActive(viewSid)&&skipAsk!==pid&&Date.now()-(P0.at||0)>180000){var first=!state.logs.some(function(l){return l.pid===pid;}),back=!!P0.gone||(P0.away||[]).some(function(x){return x.f<=ts&&!x.t;});
+        if(first||back){askLoc(P0,SE0,ts,back?'Vuelve a la liada':'Es su primer chorro de la liada').then(function(loc){var cur=plocAt(P0,SE0,ts)||'';var done=function(){skipAsk=pid;var b=$('addLog');if(b)b.click();skipAsk=null;};
+            if(!loc||nrm(loc)===nrm(cur)){done();return;}
+            var mv=(P0.moves||[]).filter(function(m){return m.at<ts-30000;});mv.push({loc:loc,at:ts});var upd={moves:mv};
+            (db?db.doc('people/'+pid).update(upd):Promise.resolve()).then(function(){P0.moves=mv;logAct({act:'mymove',pname:P0.name,loc:loc});done();},fail);
+          },function(){});return;}}
       var scL=plocAt(pById(pid),sess(viewSid),ts)||curLoc(sess(viewSid))||'',scU=(scWanted(pid)&&isActive(viewSid))?scUrl(fmt(a)+';'+scL):null,scClip=false;if(scU){if(IOS&&!window.CHORRO_STANDALONE)scClip=copyText('CHORRO;'+fmt(a)+';'+scL);scLaunch(scU);}
       addBusy=true;btn.disabled=true;btn.textContent='Registrando…';
       opAddLog(pid,ts,a).then(function(id){
         lastAdd={pid:pid,at:Date.now()};var mp0=myPerson();if(mp0&&mp0.id===pid&&isActive(viewSid))gpsHint();
         if(!pastEdit()){whenDirty=false;if($('when'))$('when').value=localInput(Date.now());}
         showUndo('Registrado: '+name(pid)+', '+fmt(a)+' ml a las '+hhmm(ts)+'.'+capNote,id);
-        setTimeout(function(){addBusy=false;var b=$('addLog');if(b){b.disabled=false;b.textContent='Registrar chorro';}},1500);
+        amtTouched=false;setTimeout(function(){addBusy=false;var b=$('addLog');if(b){b.disabled=false;b.textContent='Registrar chorro';}},1500);
       },function(e){addBusy=false;var b=$('addLog');if(b){b.disabled=false;b.textContent='Registrar chorro';}fail(e);});
     };
   }
@@ -1844,7 +1871,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   try{if(new URLSearchParams(location.search).has('tv'))setTimeout(tvOpen,300);}catch(e){}
   function onData(){clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
-    if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();}updWhoLoc();
+    if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();
     freezeSlots();
     renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderRoutes();tickScreen();if(tvOn)renderTV();
     if(editing&&!getLog(editing)){editing=null;delLog=false;renderEditor();}
