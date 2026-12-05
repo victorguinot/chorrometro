@@ -351,6 +351,7 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 @media (max-width:600px){.calCell{min-height:58px;padding:2px}.calMl{display:none}.calEv{font-size:0;padding:0;height:6px;border-left-width:0}.calEv[data-cs]{background:var(--c)}}
 .reg td,.reg th{white-space:nowrap}.reg a{color:inherit}
 .go .msg{color:inherit;opacity:.85}
+.mgh{margin:10px 0 4px;font-size:14px}.mgh .lnk{font-size:13px;margin-left:6px}.mrow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px}.mrow.on{background:var(--tint)}.mrow label{flex:1;display:flex;gap:8px;align-items:center;margin:0;font-weight:500}.mrow select{flex:0 0 120px;width:120px;margin:0;padding:4px 8px}#mGo{margin-top:10px}
 .quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
 .wholoc{font-size:13px;color:var(--mut);margin:4px 0 0;min-height:1em}.wholoc .lnk{font-size:13px}
 .gente td{vertical-align:top}.gente .gacc{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.gente .gacc .msg{margin:0;font-size:12px}.gente .gctl{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}.gente .gctl select,.gente .gctl input,.gente .gctl button{width:auto;margin:0;padding:4px 8px;font-size:14px}.gente .lnk{background:none;border:0;color:var(--accent,#4fc3d5);cursor:pointer;padding:0 2px;font-size:13px;width:auto;margin:0}.gente tr.gpend td{background:rgba(255,190,60,.08)}
@@ -991,8 +992,8 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
     u.innerHTML='<span>'+esc(msg)+'</span>'+(id?'<button id="undoBtn">Deshacer</button>':'');
     u.hidden=false;
     if(id)$('undoBtn').onclick=function(){
-      clearTimeout(undoT);this.disabled=true;
-      opDelLog(id).then(function(){lastAdd=null;u.innerHTML='<span>Chorro eliminado.</span>';undoT=setTimeout(function(){u.hidden=true;},2500);},function(e){u.hidden=true;fail(e);});
+      clearTimeout(undoT);this.disabled=true;var ids=Array.isArray(id)?id:[id];
+      ids.reduce(function(pr,x){return pr.then(function(){return opDelLog(x);});},Promise.resolve()).then(function(){lastAdd=null;u.innerHTML='<span>'+(ids.length>1?ids.length+' chorros eliminados.':'Chorro eliminado.')+'</span>';undoT=setTimeout(function(){u.hidden=true;},2500);},function(e){u.hidden=true;fail(e);});
     };
     undoT=setTimeout(function(){u.hidden=true;},id?8000:3500);
   }
@@ -1079,6 +1080,26 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
         var b=$('addLog');if(b){clearWarn();b.click();}
         setTimeout(function(){var b2=$('addLog');if(b2&&b2.classList.contains('warnbtn')){busy=false;var g=$('qaGo');if(g){g.disabled=false;g.textContent=b2.textContent+' · registrar igualmente';g.onclick=function(){g.disabled=true;g.textContent='Registrando…';b2.click();setTimeout(function(){m.hidden=true;m.innerHTML='';},700);};}var lm=$('logMsg');if(lm&&$('qaMsg'))$('qaMsg').textContent=lm.textContent;return;}m.hidden=true;m.innerHTML='';},250);};}
     draw();}
+  var multiOpen=false,MS={},MT=null,multiBusy=false;
+  function renderMulti(){var box=$('multiBox');if(!box)return;var se=sess(viewSid),now=Date.now(),me=myPerson(),ml=me&&!me.gone?nrm(plocAt(me,se,now)||''):null;
+    var ps=state.people.filter(function(p){return !p.gone&&presentAt(p,se,now);}),g={},ord=[];ps.forEach(function(p){var l=plocAt(p,se,now)||'—',k=nrm(l);if(!g[k]){g[k]={loc:l,ps:[]};ord.push(k);}g[k].ps.push(p);});
+    ord.sort(function(a,b){return (a===ml?-1:b===ml?1:0)||(g[b].ps.length-g[a].ps.length);});
+    ps.forEach(function(p){if(!MS[p.id])MS[p.id]={on:false,amt:usualAmt(p.id)};});
+    var n=ps.filter(function(p){return MS[p.id].on;}).length,tot=ps.reduce(function(t,p){return t+(MS[p.id].on?MS[p.id].amt:0);},0);
+    box.innerHTML='<div class="msg" style="margin:0 0 8px">Marca a los que toman a la vez y elige lo de cada uno. Se apuntan todos a la misma hora.</div>'+
+      '<div class="lrow"><label for="mtW">Hora</label><button class="lnk" id="mtNow" type="button">Ahora</button></div><input id="mtW" type="datetime-local" value="'+localInput(MT||now)+'">'+
+      ord.map(function(k){var G=g[k];return '<div class="mgh"><b>📍 '+esc(G.loc)+'</b>'+hostMark(G.loc)+' <button class="lnk" data-mall="'+esc(k)+'" type="button">'+(G.ps.every(function(p){return MS[p.id].on;})?'quitar todos':'marcar todos')+'</button></div>'+
+        G.ps.map(function(p){var st=MS[p.id];return '<div class="mrow'+(st.on?' on':'')+'"><label><input type="checkbox" data-mon="'+p.id+'"'+(st.on?' checked':'')+'> '+esc(p.name)+'</label><select data-mamt="'+p.id+'">'+amtOptions(st.amt)+'</select></div>';}).join('');}).join('')+
+      (ps.length?'':'<div class="empty">No hay nadie presente.</div>')+
+      '<button class="p" id="mGo" type="button"'+(n&&!multiBusy?'':' disabled')+'>'+(multiBusy?'Registrando…':(n?'Registrar '+n+' chorro'+(n===1?'':'s')+' · '+fmt(tot)+' ml':'Marca a alguien'))+'</button>';
+    $('mtNow').onclick=function(){MT=null;$('mtW').value=localInput(Date.now());};$('mtW').onchange=function(){var t=new Date(this.value).getTime();MT=isNaN(t)?null:t;};
+    box.querySelectorAll('[data-mon]').forEach(function(c){c.onchange=function(){MS[c.dataset.mon].on=c.checked;renderMulti();};});
+    box.querySelectorAll('[data-mamt]').forEach(function(sl){sl.onchange=function(){var st=MS[sl.dataset.mamt];st.amt=parseFloat(sl.value);st.on=true;renderMulti();};});
+    box.querySelectorAll('[data-mall]').forEach(function(b){b.onclick=function(){var G=g[b.dataset.mall],all=G.ps.every(function(p){return MS[p.id].on;});G.ps.forEach(function(p){MS[p.id].on=!all;});renderMulti();};});
+    $('mGo').onclick=function(){if(multiBusy||!canSay('log')||!canAct())return;var ts=MT||Date.now(),list=ps.filter(function(p){return MS[p.id].on;});if(!list.length)return;multiBusy=true;renderMulti();var ids=[];
+      list.reduce(function(pr,p){return pr.then(function(){return opAddLog(p.id,ts,MS[p.id].amt).then(function(id){ids.push(id);});});},Promise.resolve()).then(function(){multiBusy=false;var t=list.reduce(function(a,p){return a+MS[p.id].amt;},0);MS={};MT=null;multiOpen=false;renderForm();
+        showUndo('Registrados '+list.length+' chorros ('+fmt(t)+' ml) a las '+hhmm(ts)+': '+list.map(function(p){return p.name;}).join(', ')+'.',ids);},function(e){multiBusy=false;renderMulti();fail(e);if(ids.length)showUndo('Se registraron '+ids.length+' antes del error.',ids);});};
+  }
   function refreshQuick(){var q=$('quickMe'),me=myPerson();if(q&&me)q.textContent='💧 Apuntar mi chorro ahora · '+fmt(usualAmt(me.id))+' ml';var w=$('who');if(!amtTouched&&w&&w.value&&w.value!=='__new'&&$('amt')&&!addBusy){var ua=usualAmt(w.value);if(parseFloat($('amt').value)!==ua)$('amt').innerHTML=amtOptions(ua);}}
   function updWhoLoc(){var el=$('whoLoc');if(!el)return;var se=sess(viewSid),w=$('who'),p=w&&pById(w.value),now=Date.now();
     if(!se||!p||!isActive(viewSid)||p.gone){el.innerHTML='';return;}
@@ -1098,6 +1119,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
       '<label for="amt">Cantidad</label><select id="amt">'+amtOptions(ka)+'</select>'+
       '<button class="p'+(warnKey&&!addBusy?' warnbtn':'')+'" id="addLog"'+(addBusy?' disabled':'')+'>'+(addBusy?'Registrando…':(warnKey?(warnLabel||'⚠ Peligro'):'Registrar chorro'))+'</button><div class="msg" id="logMsg"></div>'+
       (db&&myId?'<button class="lnk" id="myChBtn" type="button">'+(myChOpen?'Cerrar mis cambios':'↶ Mis últimos cambios')+'</button>'+(myChOpen?'<div class="bulk" id="myCh"><div class="msg" style="margin:0">Cargando…</div></div>':''):'')+
+      (!PE&&isActive(viewSid)&&(!db||can('log'))?'<button class="lnk" id="multiBtn" type="button">'+(multiOpen?'Cerrar multichorro':'👥 Multichorro: varios a la vez')+'</button>'+(multiOpen?'<div class="bulk" id="multiBox"></div>':''):'')+
       '<button class="lnk" id="bulkBtn" type="button">'+(bulkOpen?'Cerrar carga rápida':'⚡ Carga rápida de varios chorros')+'</button>'+
       (bulkOpen&&sel!=='__new'?'<div class="bulk"><div class="msg" style="margin:0">Chorros sin apuntar de <b>'+esc(name(sel))+'</b>. Uno por línea (o separados por comas): cantidad y hora. Para otro día, pon una línea <b>D+1</b>, <b>D+2</b>… (o la fecha, <b>10/11</b>) y los de debajo irán a ese día; también vale en la misma línea: <b>D+2 1 18:00</b>.</div><textarea id="bulkTx" placeholder="0,75 21:30&#10;1 22:15&#10;D+1&#10;0,5 13:40&#10;1 18:00">'+esc(bulkText)+'</textarea><button class="s" id="bulkChk" type="button">Revisar</button><div id="bulkPrev"></div></div>':'');
     if($('whoNew'))$('whoNew').oninput=function(){whoNewText=this.value;};
@@ -1107,6 +1129,8 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
     $('when').oninput=function(){whenDirty=true;};
     if($('myChBtn'))$('myChBtn').onclick=function(){myChOpen=!myChOpen;renderForm();};
     if($('myCh'))loadMyCh();
+    if($('multiBtn'))$('multiBtn').onclick=function(){multiOpen=!multiOpen;if(multiOpen){MS={};MT=null;}renderForm();if(multiOpen&&$('multiBox'))$('multiBox').scrollIntoView({block:'nearest',behavior:'smooth'});};
+    if($('multiBox'))renderMulti();
     $('bulkBtn').onclick=function(){bulkOpen=!bulkOpen;bulkPlan=null;renderForm();if(bulkOpen&&$('bulkTx'))$('bulkTx').focus();};
     if($('bulkTx')){$('bulkTx').oninput=function(){bulkText=this.value;bulkPlan=null;$('bulkPrev').innerHTML='';};$('bulkChk').onclick=bulkCheck;if(bulkPlan)bulkShow();}
     $('amt').addEventListener('change',function(){amtTouched=true;});
