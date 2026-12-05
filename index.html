@@ -890,7 +890,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
     el.hidden=false;
     var kn=$('sName')?$('sName').value:'',kk=$('sKeep')?$('sKeep').checked:true,kl=$('sLoc')?$('sLoc').value:null,kln=$('lName')?$('lName').value:'';
     var locs=allLocs(),v=sess(viewSid),live=isActive(viewSid),h='';
-    function locSel(id){return '<select id="'+id+'" aria-label="Ubicación">'+locs.map(function(l){return '<option value="'+esc(l)+'">'+esc(l)+'</option>';}).join('')+'<option value="__new">Nuevo…</option></select>';}
+    function locSel(id){return '<select id="'+id+'" aria-label="Ubicación">'+locs.slice().sort(function(a,b){return a.localeCompare(b,'es',{sensitivity:'base'});}).map(function(l){return '<option value="'+esc(l)+'">'+esc(l)+'</option>';}).join('')+'<option value="__new">Nuevo…</option></select>';}
     if(v){
       var tl=locTimeline(v),cl=curLoc(v);
       h+='<div class="sline"><span class="grow">'+(live?'Liada en curso: ':'Liada terminada: ')+'<b>'+esc(sTitle(v))+'</b>, '+(live?'desde las '+hhmm(v.start):dmy(v.start)+' '+hhmm(v.start)+(v.end?'–'+hhmm(v.end):''))+
@@ -934,7 +934,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
       if(showNew)h+='<div class="srow"><label>Chill de '+locSel('sLoc')+'</label><input id="sName" placeholder="Nombre (p. ej. Víctor)" maxlength="30" aria-label="Nuevo lugar de la liada"><button class="go" id="sStart">'+(actives.length&&isOwner?'🏁 Terminar la actual e iniciar':'Iniciar liada')+'</button></div><div id="sWho" class="swho"></div>';
     }
     el.innerHTML=h;
-    if($('sName')){$('sName').value=kn;if(kl!=null&&[].some.call($('sLoc').options,function(o){return o.value===kl;}))$('sLoc').value=kl;$('sName').hidden=$('sLoc').value!=='__new';$('sLoc').onchange=function(){$('sName').hidden=this.value!=='__new';if(!$('sName').hidden)$('sName').focus();};$('sStart').onclick=function(){if(gate())startSession();};}
+    if($('sName')){$('sName').value=kn;if(kl!=null&&[].some.call($('sLoc').options,function(o){return o.value===kl;}))$('sLoc').value=kl;else if(locs[0])$('sLoc').value=locs[0];$('sName').hidden=$('sLoc').value!=='__new';$('sLoc').onchange=function(){$('sName').hidden=this.value!=='__new';if(!$('sName').hidden)$('sName').focus();};$('sStart').onclick=function(){if(gate())startSession();};}
     if($('lName')){var ll=$('lLoc');$('lName').value=kln;if(v){for(var i=0;i<ll.options.length;i++){if(nrm(ll.options[i].value)!==nrm(curLoc(v))){ll.selectedIndex=i;break;}}}$('lName').hidden=ll.value!=='__new';ll.onchange=function(){$('lName').hidden=this.value!=='__new';if(!$('lName').hidden)$('lName').focus();};$('lGo').onclick=function(){if(gate())changeLoc();};}
     if($('lBtn'))$('lBtn').onclick=function(){locOpen=!locOpen;renOpen=false;mvSel=null;renderSessionBar();};
     document.querySelectorAll('[data-mv]').forEach(function(c){c.onchange=function(){mvSel=mvSel||{};mvSel[this.dataset.mv]=this.checked;};});
