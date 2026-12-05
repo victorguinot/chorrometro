@@ -69,7 +69,7 @@ function construirFilas(datos) {
       if (log.ts === null || log.ts === undefined) return;
     }
     filas.push([
-      sid || '', (sesion && sesion.name) || '',
+      sid || '', (sesion && (sesion.title || sesion.name)) || '', // el nombre que le pusiste; si no, el automático
       horaMadrid(sesion ? sesion.start : null), horaMadrid(sesion ? sesion.end : null),
       persona ? nombrePersona(persona) : '', horaMadrid(log.ts),
       numero(log.amt), nombreLugar(log.loc, log, persona, sesion), numero(log.temp)
