@@ -3047,7 +3047,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
       var nn=$('plN').value.trim().replace(/\s+/g,' '),old=m.name||o.name,tp=$('plT').value||null,doc={name:nn,type:tp,lat:cur.lat,lng:cur.lng,addr:cur.addr||null,lat2:tp==='transp'?cur2.lat:null,lng2:tp==='transp'?cur2.lng:null,addr2:tp==='transp'?(cur2.addr||null):null,owners:(tp===null||tp==='casa')&&!owSel._auto?owSel.slice():null,at:Date.now()};
       if(!nn){$('plMsg').textContent='Pon un nombre.';return;}
       $('plMsg').textContent='Guardando…';
-      var nk=plKey(nn),ren=nrm(nn)!==nrm(old);
+      var nk=plKey(nn),ren=nn!==old; // también si solo cambia una tilde o el apóstrofo (Merce’s → Mercè’s)
       var p0=ren?renamePlaceAll(old,nn):Promise.resolve();
       p0.then(function(){var w=[db.doc('places/'+nk).set(Object.assign({},placesMeta[nk]&&ren?placesMeta[nk]:{},doc))];if(ren&&nk!==o.k&&placesMeta[o.k])w.push(db.doc('places/'+o.k).delete());return Promise.all(w);}).then(function(){
         placesMeta[nk]=doc;if(ren&&nk!==o.k)delete placesMeta[o.k];plOpen=null;if(ren){plData=null;logAct({act:'locren',from:old,loc:nn,sid:'_'});}else logAct({act:'place',loc:nn,sid:'_'});renderPlaces();say(ren?'Lugar renombrado a '+nn+' en todas las liadas.':'Lugar guardado.');},fail);
