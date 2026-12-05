@@ -1,6 +1,6 @@
 /* Volcado de chorros a la pestaña «Liadas_chorros» del Google Sheet G Safe.
-   Misma lógica que GSafe/python/volcar_liadas.py: una fila por chorro, sin liadas borradas
-   ni nada de la papelera, horas en Europe/Madrid ("YYYY-MM-DD HH:MM"), ordenado por fecha.
+   Misma lógica que GSafe/python/volcar_liadas.py: una fila por chorro de los que hay en logs
+   (lo que ve la app), sin las liadas borradas; horas en Europe/Madrid ("YYYY-MM-DD HH:MM"), ordenado por fecha.
    Solo escribe en esa pestaña: la crea si no existe, la vacía y la reescribe entera (RAW). */
 const { GoogleAuth } = require('google-auth-library');
 
@@ -48,12 +48,8 @@ function construirFilas(datos) {
   papelera.forEach((t) => { if (t.type === 'session' || t.type === 'liada') liadasBorradas.add(t.sid); });
   const personasBorradas = new Set(papelera.filter((t) => t.type === 'person').map((t) => t.pid));
 
-  const huella = (l) => JSON.stringify([l.pid ?? null, l.sid ?? null, l.ts ?? null, numero(l.amt)]);
-  const logsBorradosId = new Set(), logsBorradosHuella = new Set();
-  papelera.forEach((t) => {
-    const ls = (t.log && typeof t.log === 'object' ? [t.log] : []).concat((t.logs || []).filter((x) => x && typeof x === 'object'));
-    ls.forEach((l) => { if (l._id) logsBorradosId.add(l._id); logsBorradosHuella.add(huella(l)); });
-  });
+  // Los chorros borrados ya no están en logs (están en trash como copia): todo lo que hay en logs
+  // es lo que ve la app. No se comparan con la papelera, o uno borrado y vuelto a apuntar igual se perdería.
 
   const nombrePersona = (p) => { const n = String(p.name || '').trim(); return normaliza(n) === normaliza(MI_NOMBRE) ? MI_NOMBRE : n; };
   function nombreLugar(loc, log, persona, sesion) {
@@ -69,7 +65,7 @@ function construirFilas(datos) {
   const filas = [], sinAsociar = []; let descartados = 0;
   (datos.logs || []).forEach((log) => {
     const sid = log.sid, pid = log.pid;
-    if (liadasBorradas.has(sid) || personasBorradas.has(pid) || logsBorradosId.has(log._id) || logsBorradosHuella.has(huella(log))) { descartados++; return; }
+    if (liadasBorradas.has(sid) || personasBorradas.has(pid)) { descartados++; return; }
     const sesion = sesiones[sid], persona = personas[pid];
     if (!sesion || !persona || log.ts === null || log.ts === undefined) {
       sinAsociar.push({ id: log._id, ts: log.ts, pid, sid });
