@@ -130,7 +130,8 @@ exports.resumen = onDocumentUpdated({ document: 'sessions/{sid}', region: REGION
   }
 });
 
-/* Copia de seguridad automática cada noche (04:00) en Firebase Storage: backups/chorrometro-AAAA-MM-DD.json. Se guardan 45 días. */
+/* Copia de seguridad automática cada noche (04:00) en Firebase Storage: backups/chorrometro-AAAA-MM-DD.json. Se guardan 45 días.
+   Después vuelca los chorros a la pestaña Liadas_chorros del Google Sheet G Safe (liadas.js). */
 exports.copia = onSchedule({ schedule: '0 4 * * *', region: REGION, timeZone: 'Europe/Madrid', retryCount: 1, memory: '512MiB' }, async () => {
   const cols = ['sessions', 'people', 'logs', 'activity', 'trash', 'places', 'colors', 'aliases', 'accounts', 'regnames', 'members', 'meta'];
   const out = { app: 'Chorrómetro', exportado: new Date().toISOString() };
@@ -140,6 +141,15 @@ exports.copia = onSchedule({ schedule: '0 4 * * *', region: REGION, timeZone: 'E
   const [files] = await bucket.getFiles({ prefix: 'backups/' }); const lim = Date.now() - 45 * 86400000;
   for (const f of files) { const m = f.name.match(/(\d{4}-\d{2}-\d{2})\.json$/); if (m && new Date(m[1]).getTime() < lim) await f.delete().catch(() => {}); }
   console.log('copia', day, Object.keys(out).map((k) => k + ':' + (Array.isArray(out[k]) ? out[k].length : '')).join(' '));
+  // Después de la copia: volcar los chorros a la pestaña Liadas_chorros de G Safe (si falla, la copia ya está hecha)
+  try {
+    const { construirFilas, escribirEnSheet, PESTANA } = require('./liadas');
+    const r = construirFilas(out);
+    await escribirEnSheet(r.filas);
+    console.log('sheet', PESTANA, 'chorros', r.filas.length, 'descartados', r.descartados, 'sin asociar', r.sinAsociar.length, JSON.stringify(r.sinAsociar.slice(0, 20)));
+  } catch (e) {
+    console.error('sheet: no se pudo volcar a G Safe', e && e.message);
+  }
 });
 
 /* Acceso por liada: access/{uid} = { sids: liadas que puede leer, mine: liadas en las que estuvo } */
