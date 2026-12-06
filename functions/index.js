@@ -181,10 +181,29 @@ exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: RE
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
   if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);
 });
+async function avisoApuntado(l) {
+  if (!l.ts || Math.abs(Date.now() - l.ts) > 6 * 3600000) return; // solo chorros recientes
+  const pd = await db.doc('people/' + l.pid).get(); if (!pd.exists) return;
+  const pname = pd.data().name || ''; if (!pname) return;
+  const [accSnap, alSnap] = await Promise.all([db.collection('accounts').get(), db.doc('aliases/map').get()]);
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
+  const k = canon(pname), owners = accSnap.docs.filter((d) => d.data().name && canon(d.data().name) === k).map((d) => d.id).filter((uid) => uid !== l.by);
+  if (!owners.length) return;
+  let who = 'Alguien'; if (l.by) { const ad = accSnap.docs.find((d) => d.id === l.by); if (ad && ad.data().name) who = ad.data().name; else { const md = await db.doc('members/' + l.by).get(); if (md.exists && md.data().name) who = md.data().name; } }
+  const hh = new Date(l.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  const amt = String(l.amt).replace('.', ',');
+  for (const uid of owners) {
+    const pd2 = await db.doc('push/' + uid).get(); if (!pd2.exists) continue; const P = pd2.data();
+    if (P.apuntado === false) continue;
+    await send(uid, P.tokens, { title: '💧 Te han apuntado ' + amt + ' ml', body: who + ' lo apuntó a las ' + hh + (l.loc ? ' · ' + l.loc : '') + '. Si no es tuyo, ábrelo y bórralo.', tag: 'apuntado-' + l.pid, url: URL });
+  }
+}
 exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION }, async (ev) => {
   const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   const pairs = new Set(); [b, a].forEach((x) => { if (x && x.sid && x.pid) pairs.add(x.sid + '|' + x.pid); });
   if (a && b && a.sid === b.sid && a.pid === b.pid && a.ts === b.ts) return;
+  // aviso a la persona cuando otro le apunta un chorro
+  if (a && !b && a.pid && !a.imp && !a.bulk) { try { await avisoApuntado(a); } catch (e) { console.log('apuntado', e.message); } }
   for (const k of pairs) {
     const [sid, pid] = k.split('|');
     const q = await db.collection('logs').where('sid', '==', sid).where('pid', '==', pid).select('ts').get();

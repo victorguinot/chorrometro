@@ -2756,12 +2756,13 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         '<div class="msg">Avisos que llegan al móvil aunque tengas la app cerrada'+(myAcct?', para <b>'+esc(myAcct)+'</b>':'')+'. Solo durante una liada en curso en la que estés.</div>'+
         '<label class="npr"><input type="checkbox" id="puToca"'+(pp.toca!==false?' checked':'')+'> ⏰ Te toca: cuando pasen'+sel('puTocaM',pp.min||cfg.min||60)+' desde tu último chorro</label>'+
         '<label class="npr"><input type="checkbox" id="puMucho"'+(pp.mucho!==false?' checked':'')+'> 😬 Llevas mucho sin tomar: a los'+sel('puMuchoM',pp.muchoMin||120)+'</label>'+
+        '<label class="npr"><input type="checkbox" id="puApu"'+(pp.apuntado!==false?' checked':'')+'> 💧 Cuando otro te apunta un chorro (cuánto, quién y a qué hora)</label>'+
         '<label class="npr"><input type="checkbox" id="puRes"'+(pp.resumen!==false?' checked':'')+'> 🏁 Resumen con tus números al terminar cada liada</label>'+
         '<div class="cfgRow">'+(on?'<span class="msg" style="margin:0">✅ Activadas en este móvil</span><button class="s" id="puTest" type="button">📨 Enviar prueba</button><button class="s" id="puOff" type="button">🔕 Desactivar</button>':'<button class="p" id="puOn" type="button" style="width:auto">🔔 Activar en este móvil</button>')+'</div><div class="msg" id="puMsg"></div>';
       box.innerHTML=h;
-      var prefs=function(){return {toca:$('puToca').checked,min:+$('puTocaM').value,mucho:$('puMucho').checked,muchoMin:+$('puMuchoM').value,resumen:$('puRes').checked,person:myAcct||''};};
+      var prefs=function(){return {toca:$('puToca').checked,min:+$('puTocaM').value,mucho:$('puMucho').checked,muchoMin:+$('puMuchoM').value,resumen:$('puRes').checked,apuntado:$('puApu').checked,person:myAcct||''};};
       var msg=function(t){$('puMsg').textContent=t;};
-      ['puToca','puTocaM','puMucho','puMuchoM','puRes'].forEach(function(id){$(id).onchange=function(){pushPrefs=Object.assign(pushPrefs||{},prefs());if(P.hasThisDevice())P.save(prefs()).then(function(){msg('Guardado.');},function(e){msg('No se pudo guardar: '+(e.message||e));});};});
+      ['puToca','puTocaM','puMucho','puMuchoM','puApu','puRes'].forEach(function(id){$(id).onchange=function(){pushPrefs=Object.assign(pushPrefs||{},prefs());if(P.hasThisDevice())P.save(prefs()).then(function(){msg('Guardado.');},function(e){msg('No se pudo guardar: '+(e.message||e));});};});
       if($('puOn'))$('puOn').onclick=function(){var b=this;b.disabled=true;msg('Pidiendo permiso…');P.enable(prefs()).then(function(){I=P.info();pushPrefs=Object.assign(pushPrefs||{},prefs());draw();msg('¡Listo! Pulsa «Enviar prueba» para comprobarlo.');},function(e){b.disabled=false;msg(e.message||String(e));});};
       if($('puTest'))$('puTest').onclick=function(){msg('Enviando…');P.test().then(function(){msg('Enviada. Debería llegarte en unos segundos (si la app está abierta, puede que no la veas hasta salir).');},function(e){msg(e.message||String(e));});};
       if($('puOff'))$('puOff').onclick=function(){P.disable().then(function(){draw();msg('Desactivadas en este móvil.');},function(e){msg(e.message||String(e));});};
