@@ -354,6 +354,7 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 .mgh{margin:10px 0 4px;font-size:14px}.mgh .lnk{font-size:13px;margin-left:6px}.mrow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px}.mrow.on{background:var(--tint)}.mrow label{flex:1;display:flex;gap:8px;align-items:center;margin:0;font-weight:500}.mrow select{flex:0 0 120px;width:120px;margin:0;padding:4px 8px}#mGo{margin-top:10px}
 .swl{display:flex;flex-wrap:wrap;gap:6px}.swl button{width:auto;margin:0;padding:6px 10px;font-size:14px}
 .multibtn{width:100%;margin:8px 0 4px;padding:11px 12px;font-size:16px;font-weight:600}
+.pendbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;background:#7a4a10;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:calc(100% - 32px);text-align:center}.pendbar[hidden]{display:none}
 .quickrow{display:flex;gap:8px}.quickrow .qbtn{flex:1;margin:0;padding:14px 6px;font-size:18px;font-weight:700}
 .quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
 .wholoc{font-size:13px;color:var(--mut);margin:4px 0 0;min-height:1em}.wholoc .lnk{font-size:13px}
@@ -657,7 +658,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
   function opAddPerson0(n,loc){
     var la={act:'addp',pname:n};if(loc)la.loc=loc;logAct(la);
     var col=pickSlot(n);rememberSlot(n,col);
-    if(db){var r=db.collection('people').doc();sel=r.id;selTouched=true;var o={name:n,at:Date.now(),sid:viewSid,col:col};if(loc)o.moves=[{loc:loc,at:o.at}];return r.set(o).then(function(){return r.id;});}
+    if(db){var r=db.collection('people').doc();sel=r.id;selTouched=true;var o={name:n,at:Date.now(),sid:viewSid,col:col};if(loc)o.moves=[{loc:loc,at:o.at}];return wq(r.set(o),r.id);}
     var id=uid();sel=id;selTouched=true;state.people.push({id:id,name:n,at:Date.now(),col:col});saveLocal();onData();return Promise.resolve(id);
   }
   function opRemovePerson(id){
@@ -674,20 +675,26 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
     state.people.forEach(function(x){if(x.id===p.id){x.gone=upd.gone;if(upd.away)x.away=upd.away;}});saveLocal();onData();return Promise.resolve();
   }
   function fitPerson(pid,ts){if(!db)return;var p=null;state.people.forEach(function(x){if(x.id===pid)p=x;});if(!p)return;var u={};if(p.at&&ts<p.at)u.at=ts;if(p.gone&&ts>p.gone){var se=sess(viewSid);if(ts-p.gone>30*60000)u.away=(p.away||[]).concat([{f:p.gone,t:ts}]);if(se&&!se.end)u.gone=null;else u.gone=Math.min(ts+30*60000,(se&&se.end)||ts+30*60000);logAct({act:'back',pname:p.name});}if(Object.keys(u).length)db.doc('people/'+pid).update(u).catch(function(){});}
-  function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite apuntar chorros a los colaboradores.');return Promise.reject(Object.assign(new Error('Sin permiso'),{userMsg:'Sin permiso para apuntar chorros.'}));}
+  var pendW=0;
+function wq(pr,v){var done=false;pr.then(function(){done=true;},function(e){done=true;if(!navigator.onLine)return;fail(e);});
+  return Promise.race([pr.then(function(){return v;}),new Promise(function(res){setTimeout(function(){if(!done){pendW++;showPend();}res(v);},navigator.onLine?3000:250);})]);}
+function showPend(){var b=$('pendBar');if(!b){b=document.createElement('div');b.id='pendBar';b.className='pendbar';document.body.appendChild(b);}
+  if(!pendW){b.hidden=true;return;}b.hidden=false;b.textContent='⏳ '+pendW+' cambio'+(pendW===1?'':'s')+' guardado'+(pendW===1?'':'s')+' en el móvil · se subirá'+(pendW===1?'':'n')+' al volver la cobertura';
+  if(db&&db.waitForPendingWrites&&!showPend.w){showPend.w=1;db.waitForPendingWrites().then(function(){showPend.w=0;var n=pendW;pendW=0;showPend();if(n)say('✅ Subido todo lo que apuntaste sin conexión ('+n+').');},function(){showPend.w=0;});}}
+function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite apuntar chorros a los colaboradores.');return Promise.reject(Object.assign(new Error('Sin permiso'),{userMsg:'Sin permiso para apuntar chorros.'}));}
     fitPerson(pid,ts);
     logAct({act:'add',pname:name(pid),amt:amt,ts:ts});
-    if(db){var r=db.collection('logs').doc(),dl={pid:pid,ts:ts,amt:amt,by:myId||null,sid:viewSid,loc:plocAt(pById(pid),sess(viewSid),ts)||null};if(qTemp!=null){dl.temp=qTemp;qTemp=null;}return r.set(dl).then(function(){if(dl.temp==null&&Math.abs(ts-Date.now())<20*60000)autoTemp(r.id,dl.loc);return r.id;});}
+    if(db){var r=db.collection('logs').doc(),dl={pid:pid,ts:ts,amt:amt,by:myId||null,sid:viewSid,loc:plocAt(pById(pid),sess(viewSid),ts)||null};if(qTemp!=null){dl.temp=qTemp;qTemp=null;}var pr=r.set(dl);pr.then(function(){if(dl.temp==null&&Math.abs(ts-Date.now())<20*60000)autoTemp(r.id,dl.loc);},function(){});return wq(pr,r.id);}
     var nid=uid();state.logs.push({id:nid,pid:pid,ts:ts,amt:amt});saveLocal();onData();return Promise.resolve(nid);
   }
   function opUpdateLog(id,o){
     var ol=getLog(id);if(ol){var ch={};if(ol.pid!==o.pid)ch.p=[name(ol.pid),name(o.pid)];if(Math.floor(ol.ts/60000)!==Math.floor(o.ts/60000))ch.t=[ol.ts,o.ts];if(ol.amt!==o.amt)ch.a=[ol.amt,o.amt];if(Object.keys(ch).length)logAct({act:'edit',pname:name(ol.pid),ts:ol.ts,amt:ol.amt,ch:ch});}
-    if(db)return db.doc('logs/'+id).update(o);
+    if(db)return wq(db.doc('logs/'+id).update(o));
     var l=getLog(id);if(l){l.pid=o.pid;l.ts=o.ts;l.amt=o.amt;}saveLocal();onData();return Promise.resolve();
   }
   function opDelLog(id){
     var dl=getLog(id);if(dl)logAct({act:'undo',pname:name(dl.pid),amt:dl.amt,ts:dl.ts});
-    if(db)return db.doc('logs/'+id).delete();
+    if(db)return wq(db.doc('logs/'+id).delete());
     state.logs=state.logs.filter(function(l){return l.id!==id;});saveLocal();onData();return Promise.resolve();
   }
   function subView(){
@@ -1183,7 +1190,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
         if(first||back){askLoc(P0,SE0,ts,back?'Vuelve a la liada':'Es su primer chorro de la liada').then(function(loc){var cur=plocAt(P0,SE0,ts)||'';var done=function(){skipAsk=pid;var b=$('addLog');if(b)b.click();skipAsk=null;};
             if(!loc||nrm(loc)===nrm(cur)){done();return;}
             var mv=(P0.moves||[]).filter(function(m){return m.at<ts-30000;});mv.push({loc:loc,at:ts});var upd={moves:mv};
-            (db?db.doc('people/'+pid).update(upd):Promise.resolve()).then(function(){P0.moves=mv;logAct({act:'mymove',pname:P0.name,loc:loc});done();},fail);
+            (db?wq(db.doc('people/'+pid).update(upd)):Promise.resolve()).then(function(){P0.moves=mv;logAct({act:'mymove',pname:P0.name,loc:loc});done();},fail);
           },function(){});return;}}
       var scL=plocAt(pById(pid),sess(viewSid),ts)||curLoc(sess(viewSid))||'',scU=(scWanted(pid)&&isActive(viewSid))?scUrl(fmt(a)+';'+scL):null,scClip=false;if(scU){if(IOS&&!window.CHORRO_STANDALONE)scClip=copyText('CHORRO;'+fmt(a)+';'+scL);scLaunch(scU);}
       addBusy=true;btn.disabled=true;btn.textContent='Registrando…';
