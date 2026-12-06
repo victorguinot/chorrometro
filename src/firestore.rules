@@ -35,6 +35,11 @@ service cloud.firestore {
     match /push/{uid} {
       allow read, write: if isMember() && request.auth.uid == uid;
     }
+    // Enlace personal del widget del iPhone: solo se crea o borra el propio; nadie lo lee (lo usa el servidor)
+    match /widget/{t} {
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid && t.size() >= 20;
+      allow delete: if isMember() && resource.data.uid == request.auth.uid;
+    }
     // Qué liadas puede leer cada uno (lo mantiene el servidor): las suyas y las que están en curso
     function accDoc() { return /databases/$(database)/documents/access/$(request.auth.uid); }
     function canSeeSid(sid) { return isOwner() || (isMember() && (!exists(accDoc()) || sid in get(accDoc()).data.sids)); }
@@ -74,8 +79,8 @@ service cloud.firestore {
     }
     // Datos del Chorrómetro
     match /{col}/{doc} {
-      allow read: if isMember() && col != 'members' && col != 'meta' && col != 'push' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash' && col != 'lasts';
-      allow write: if canWrite() && col != 'members' && col != 'meta' && col != 'push' && col != 'sessions' && col != 'people' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash' && col != 'lasts';
+      allow read: if isMember() && col != 'members' && col != 'meta' && col != 'push' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash' && col != 'lasts' && col != 'widget';
+      allow write: if canWrite() && col != 'members' && col != 'meta' && col != 'push' && col != 'sessions' && col != 'people' && col != 'access' && col != 'logs' && col != 'activity' && col != 'trash' && col != 'lasts' && col != 'widget';
     }
   }
 }

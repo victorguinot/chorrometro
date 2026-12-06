@@ -4,6 +4,7 @@
    - Al pulsar "Enviar prueba" en la app se manda una notificación de prueba. */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onRequest } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
 admin.initializeApp();
 const db = admin.firestore();
@@ -219,3 +220,34 @@ exports.accesoLiadas = onDocumentWritten({ document: 'sessions/{id}', region: RE
 exports.accesoCuentas = onDocumentWritten({ document: 'accounts/{id}', region: REGION }, async () => { await recomputeAccess(false); });
 exports.accesoMiembros = onDocumentWritten({ document: 'members/{id}', region: REGION }, async () => { await recomputeAccess(false); });
 exports.accesoRevision = onSchedule({ schedule: 'every 6 hours', region: REGION, timeZone: 'Europe/Madrid', retryCount: 0 }, async () => { const n = await recomputeAccess(true); console.log('acceso actualizado', n); });
+
+/* Widget del iPhone (Scriptable): ?k=<enlace personal> → cuándo te toca el próximo chorro */
+exports.proximo = onRequest({ region: REGION, invoker: 'public', cors: true, maxInstances: 3 }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const k = String(req.query.k || '');
+  if (k.length < 20) { res.status(400).json({ error: 'falta el enlace' }); return; }
+  const w = await db.doc('widget/' + k).get();
+  if (!w.exists) { res.status(404).json({ error: 'enlace no válido' }); return; }
+  const uid = w.data().uid;
+  const [acc, pu, st, alSnap, ses] = await Promise.all([db.doc('accounts/' + uid).get(), db.doc('push/' + uid).get(), db.doc('meta/settings').get(), db.doc('aliases/map').get(), db.collection('sessions').where('end', '==', null).get()]);
+  const me = acc.exists ? acc.data().name : '';
+  if (!me) { res.json({ active: false, msg: 'Vincula tu cuenta a tu nombre («Soy yo»)' }); return; }
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const x = nrm(n); return al[x] ? nrm(al[x]) : x; };
+  const sett = st.exists ? st.data() : {}; const min = (pu.exists && pu.data().min) || (sett.notif && sett.notif.min) || 60;
+  const now = Date.now();
+  for (const d of ses.docs) {
+    const S = d.data(); if (S.deleted) continue;
+    const ls = await db.doc('lasts/' + d.id).get(); const L = ls.exists && ls.data().p ? ls.data() : await rebuildLasts(d.id);
+    const pid = Object.keys(L.p || {}).find((id) => canon(L.p[id].name) === canon(me));
+    if (!pid) continue;
+    const p = L.p[pid];
+    if (p.gone) { res.json({ active: false, name: me, msg: 'Ya te fuiste de la liada' }); return; }
+    const back = Math.max(0, ...(p.away || []).map((a) => a.t || 0));
+    const last = (L.l || {})[pid] || 0;
+    const ref = Math.max(last || Math.max(p.at || 0, S.start || 0), back);
+    const mv = (p.moves || []).filter((m) => m.at <= now).sort((a, b) => a.at - b.at).pop();
+    res.json({ active: true, name: me, due: ref + min * 60000, last: last || null, min, loc: (mv && mv.loc) || S.loc || '', liada: S.title || S.name || '', now });
+    return;
+  }
+  res.json({ active: false, name: me, msg: 'No estás en ninguna liada en curso' });
+});
