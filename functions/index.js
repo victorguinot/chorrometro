@@ -235,19 +235,29 @@ exports.proximo = onRequest({ region: REGION, invoker: 'public', cors: true, max
   const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const x = nrm(n); return al[x] ? nrm(al[x]) : x; };
   const sett = st.exists ? st.data() : {}; const min = (pu.exists && pu.data().min) || (sett.notif && sett.notif.min) || 60;
   const now = Date.now();
+  let fallback = null;
   for (const d of ses.docs) {
     const S = d.data(); if (S.deleted) continue;
     const ls = await db.doc('lasts/' + d.id).get(); const L = ls.exists && ls.data().p ? ls.data() : await rebuildLasts(d.id);
+    // Dónde está cada uno ahora (último movimiento de la persona o, si no, el sitio de la liada)
+    const tl = (S.locs && S.locs.length) ? S.locs : (S.loc ? [{ loc: S.loc, at: S.start }] : []);
+    const sLoc = (tl.filter((x) => x.at <= now + 60000).pop() || tl[0] || {}).loc || S.loc || '';
+    const locOf = (q) => { const m = (q.moves || []).filter((x) => x.at <= now + 60000).sort((a, b) => a.at - b.at).pop(); return (m && m.loc) || sLoc; };
+    const here = (q) => (q.at || S.start || 0) <= now + 60000 && !(q.gone && q.gone <= now) && !(q.away || []).some((a) => a.f <= now && (!a.t || a.t > now));
+    const g = {};
+    Object.keys(L.p || {}).forEach((id) => { const q = L.p[id]; if (!q || !q.name || !here(q)) return; const l = locOf(q) || '¿?'; const k = nrm(l); (g[k] = g[k] || { loc: l, names: [] }).names.push(q.name); });
+    const sitios = Object.values(g).sort((a, b) => b.names.length - a.names.length).map((x) => ({ loc: x.loc, names: x.names.sort((a, b) => a.localeCompare(b, 'es')) }));
+    const liada = S.title || S.name || '';
     const pid = Object.keys(L.p || {}).find((id) => canon(L.p[id].name) === canon(me));
-    if (!pid) continue;
+    if (!pid) { if (!fallback) fallback = { active: false, name: me, msg: 'No estás en esta liada', liada, sitios, now }; continue; }
     const p = L.p[pid];
-    if (p.gone) { res.json({ active: false, name: me, msg: 'Ya te fuiste de la liada' }); return; }
+    if (p.gone) { res.json({ active: false, name: me, msg: 'Ya te fuiste de la liada', liada, sitios, now }); return; }
     const back = Math.max(0, ...(p.away || []).map((a) => a.t || 0));
     const last = (L.l || {})[pid] || 0;
     const ref = Math.max(last || Math.max(p.at || 0, S.start || 0), back);
-    const mv = (p.moves || []).filter((m) => m.at <= now).sort((a, b) => a.at - b.at).pop();
-    res.json({ active: true, name: me, due: ref + min * 60000, last: last || null, min, loc: (mv && mv.loc) || S.loc || '', liada: S.title || S.name || '', now });
+    res.json({ active: true, name: me, due: ref + min * 60000, last: last || null, min, loc: locOf(p), liada, sitios, now });
     return;
   }
+  if (fallback) { res.json(fallback); return; }
   res.json({ active: false, name: me, msg: 'No estás en ninguna liada en curso' });
 });
