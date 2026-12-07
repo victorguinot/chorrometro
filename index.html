@@ -520,6 +520,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   }
   function capCls(tot,cap){return !cap?'':(tot>=cap?' capx':(tot>=cap*0.8?' capw':''));}
   function dOff(ts){var se=sess(viewSid);if(!se||!ts)return 0;var a=new Date(se.start);a.setHours(0,0,0,0);var b=new Date(ts);b.setHours(0,0,0,0);return Math.round((b-a)/86400000);}
+  function hDt(ts){var o=dOff(ts);return hhmm(ts)+(o>0?' (D+'+o+')':'');}
   function hD(ts){var o=dOff(ts);return hhmm(ts)+(o>0?'<span class="dpl" title="'+dmy(ts)+'">D+'+o+'</span>':'');}
   function pastEdit(){return !!db&&isOwner&&!!viewSid&&!isActive(viewSid)&&!!sess(viewSid);}
   function isActive(sid){return !!sid&&(!db?sid==='local':actives.indexOf(sid)>=0);}
@@ -1707,7 +1708,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
           [[cA[i],pts[i],m.addr||'Origen'],[cB[i],pend[i],m.addr2||'Destino']].forEach(function(z){Lf.circleMarker(z[1],{radius:6,color:'#fff',weight:2,fillColor:'#8b5cf6',fillOpacity:1}).bindTooltip('🚄 '+esc(z[2].split(',')[0]),{permanent:true,direction:'top',offset:[0,-6],className:'rLbl'}).addTo(M[z[0]]);});
           var k=cKey(cA[i],cB[i]);(conn[k]=conn[k]||[]).push('🚄 <b>'+esc(l)+'</b>');});
         R.edges.forEach(function(e,i){var fi=ci(e.fr),ti=ci(e.to),a=pend[fi],b=pts[ti],ca=cB[fi],cb=cA[ti];if(!a||!b||(a[0]===b[0]&&a[1]===b[1]))return;
-          var col=e.main?'#3b82f6':PLC[(i+1)%PLC.length],lbl=esc(e.fr)+' → '+esc(e.to)+' · '+hhmm(e.at)+(e.ps.length?' · '+esc(e.ps.join(', ')):'');
+          var col=e.main?'#3b82f6':PLC[(i+1)%PLC.length],lbl=esc(e.fr)+' → '+esc(e.to)+' · '+hDt(e.at)+(e.ps.length?' · '+esc(e.ps.join(', ')):'');
           if(ca!==cb){var k=cKey(ca,cb);(conn[k]=conn[k]||[]).push('<span style="color:'+col+'">➤</span> '+lbl);return;}
           var map=M[ca],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],off=e.main?0:0.12,c=[mx-dy*off,my+dx*off],line=[a];for(var t=0.1;t<1;t+=0.1){var u=1-t;line.push([u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]]);}line.push(b);
           Lf.polyline(line,{color:col,weight:2+Math.round(4*e.w),opacity:.9}).bindTooltip(lbl,{sticky:true}).addTo(map);
@@ -1727,8 +1728,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var X=function(i){return n===1?W/2:pad+i*gap;},used={};
     R.edges.forEach(function(e,i){var a=ci(e.fr),b=ci(e.to),x1=X(a),x2=X(b),fw=b>a,k=Math.min(a,b)+'-'+Math.max(a,b)+(fw?'f':'b'),lv=(used[k]=(used[k]||0)+1),hgt=(26+Math.abs(b-a)*18+lv*14)*(fw?-1:1),ccol=e.main?0:(i%7)+1,col=PLC[ccol];
       var sx=x1+(fw?12:-12),ex=x2+(fw?-12:12);
-      g+='<path d="M'+sx+' '+cy+' Q'+((sx+ex)/2)+' '+(cy+hgt*2)+' '+ex+' '+cy+'" fill="none" style="stroke:'+col+'" stroke-width="'+(1.5+3*e.w).toFixed(1)+'"'+' marker-end="url(#ra'+ccol+')"><title>'+esc(e.fr)+' → '+esc(e.to)+' · '+hhmm(e.at)+(e.ps.length?' · '+esc(e.ps.join(', ')):'')+'</title></path>';
-      g+='<text x="'+((sx+ex)/2)+'" y="'+(cy+hgt+(fw?-4:12))+'" text-anchor="middle" font-size="10" style="fill:var(--mut)">'+hhmm(e.at)+(e.ps.length?' · '+esc(e.ps.length>2?e.ps.length+' pers.':e.ps.join(', ')):'')+'</text>';});
+      g+='<path d="M'+sx+' '+cy+' Q'+((sx+ex)/2)+' '+(cy+hgt*2)+' '+ex+' '+cy+'" fill="none" style="stroke:'+col+'" stroke-width="'+(1.5+3*e.w).toFixed(1)+'"'+' marker-end="url(#ra'+ccol+')"><title>'+esc(e.fr)+' → '+esc(e.to)+' · '+hDt(e.at)+(e.ps.length?' · '+esc(e.ps.join(', ')):'')+'</title></path>';
+      g+='<text x="'+((sx+ex)/2)+'" y="'+(cy+hgt+(fw?-4:12))+'" text-anchor="middle" font-size="10" style="fill:var(--mut)">'+hDt(e.at)+(e.ps.length?' · '+esc(e.ps.length>2?e.ps.length+' pers.':e.ps.join(', ')):'')+'</text>';});
     R.order.forEach(function(l,i){var lb=l.length>16?l.slice(0,15)+'…':l;g+='<circle cx="'+X(i)+'" cy="'+cy+'" r="9" style="fill:'+(isHouse(l)?'#f59e0b':'#3b82f6')+';stroke:var(--bg)" stroke-width="2"><title>'+esc(l)+'</title></circle><text x="'+X(i)+'" y="'+(cy+(i%2?28:-16))+'" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--ink)">'+(isHouse(l)?'🏠 ':'')+esc(lb)+'</text>';});
     box.innerHTML='<div class="chart" style="overflow:hidden"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rutas seguidas en la liada">'+g+'</svg></div>';
   }
