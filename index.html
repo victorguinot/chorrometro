@@ -713,7 +713,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     state.people=[];state.logs=[];peopleSig='';
     if(!viewSid||!canSee()){onData();return;}
     var err=function(){say('Se perdió la conexión con la tabla compartida. Recarga la página.');};
-    var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,col:x.col,away:x.away||[],moves:x.moves||[]};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
+    var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g,auto:x.autoGone===g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,col:x.col,away:x.away||[],moves:x.moves||[]};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
     var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();notifyNew(x);});}firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
   }
   function setView(sid){
@@ -2131,7 +2131,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function notifyDoor(e){
     if(NP[e.k==='new'?'arr':e.k]===false)return;
     var c=(typeof e.col==='number'&&e.col<NC)?PAL[e.col]:'var(--mut)',back=e.k==='back',nw=e.k==='new';
-    bigNote(nw?'new':(back?'back':'gone'),'<div class="bn-t">'+(nw?'🎉 ¡Ha llegado alguien nuevo!':(back?'🚪 Ha vuelto':'🚪 Se ha ido'))+'</div><div class="bn-m"><i class="dot" style="background:'+c+'"></i><b>'+esc(e.n)+'</b> <span class="bn-s">a las '+hhmm(e.t)+'</span></div>');
+    bigNote(nw?'new':(back?'back':'gone'),'<div class="bn-t">'+(nw?'🎉 ¡Ha llegado alguien nuevo!':(back?'🚪 Ha vuelto':(e.auto?'🤖 Fin automático de '+esc(e.n):'🚪 Se ha ido')))+'</div><div class="bn-m"><i class="dot" style="background:'+c+'"></i><b>'+esc(e.n)+'</b> <span class="bn-s">'+(e.auto?'lleva '+LEAVE_H+' h sin chorros · salida a las ':'a las ')+hhmm(e.t)+'</span></div>');
     if(sndOn&&Date.now()-lastDing>1200){lastDing=Date.now();ding();}
     try{if(NP.vib&&navigator.vibrate)navigator.vibrate(60);}catch(er){}
   }
@@ -3311,7 +3311,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         return Promise.all(rr[0].docs.map(function(d){var p=d.data();var aw0=p.away||[],aw1=aw0.filter(function(a){return !(a.t&&a.t-a.f<=10*60000);});if(aw1.length<aw0.length){p.away=aw1;db.doc('people/'+d.id).update({away:aw1}).catch(function(){});}if(p.gone)return null;if((p.away||[]).some(function(a){return a.f<=now&&!a.t;}))return null;
           var back=0;(p.away||[]).forEach(function(a){if(a.t>back)back=a.t;});var ref=Math.max(last[d.id]||Math.max(p.at||0,se.start||0),back);
           if(now-ref<LEAVE_H*3600000)return null;var g=Math.min(ref+LEAVE_PAD,now);
-          return db.doc('people/'+d.id).update({gone:g}).then(function(){logAct({act:'gone',pname:p.name,sid:sid,auto:true});});}));});
+          return db.doc('people/'+d.id).update({gone:g,autoGone:g}).then(function(){logAct({act:'gone',pname:p.name,sid:sid,auto:true});});}));});
     })).then(function(){leaveBusy=false;},function(){leaveBusy=false;});
   }
   setInterval(autoLeave,15*60000);setTimeout(autoLeave,20000);

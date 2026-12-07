@@ -70,7 +70,7 @@ exports.avisos = onSchedule({ schedule: 'every 1 minutes', region: REGION, timeZ
       const ref = Math.max(last[p.id] || Math.max(p.at || 0, S.start || 0), back);
       if (now - ref < 6 * 3600000) continue;
       const g = Math.min(ref + 30 * 60000, now);
-      await db.doc('people/' + p.id).update({ gone: g });
+      await db.doc('people/' + p.id).update({ gone: g, autoGone: g });
       p.gone = g;
       await db.collection('activity').add({ act: 'gone', pname: p.name, sid: S.id, auto: true, at: now, by: null });
     }
