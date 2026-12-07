@@ -1037,7 +1037,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       myChItems=s.docs.map(function(d){var x=d.data(),o={id:d.id};for(var k in x)o[k]=x[k];return o;}).filter(function(x){return x.by===myId&&ok[x.act]&&!x.undone;}).sort(function(a,b){return b.at-a.at;}).slice(0,8);
       var el=$('myCh');if(!el)return;
       if(!myChItems.length){el.innerHTML='<div class="msg" style="margin:0">No tienes cambios recientes en esta liada.</div>';return;}
-      var tx={add:function(a){return 'Registraste '+fmt(a.amt||0)+' ml a '+esc(a.pname)+' ('+hhmm(a.ts)+')';},del:function(a){return 'Borraste un chorro de '+esc(a.pname)+' ('+hhmm(a.ts)+', '+fmt(a.amt||0)+' ml)';},delp:function(a){return 'Quitaste a '+esc(a.pname);},pren:function(a){return 'Cambiaste '+esc(a.from)+' → '+esc(a.pname);},gone:function(a){return a.auto?'🕓 Salida automática de '+esc(a.pname)+' (4 h sin chorros)':'Marcaste que '+esc(a.pname)+' se fue';},back:function(a){return 'Marcaste que '+esc(a.pname)+' volvió';}};
+      var tx={add:function(a){return 'Registraste '+fmt(a.amt||0)+' ml a '+esc(a.pname)+' ('+hhmm(a.ts)+')';},del:function(a){return 'Borraste un chorro de '+esc(a.pname)+' ('+hhmm(a.ts)+', '+fmt(a.amt||0)+' ml)';},delp:function(a){return 'Quitaste a '+esc(a.pname);},pren:function(a){return 'Cambiaste '+esc(a.from)+' → '+esc(a.pname);},gone:function(a){return a.auto?'🤖 Proceso automático: '+esc(a.pname)+' se ha ido (4 h sin chorros)':'Marcaste que '+esc(a.pname)+' se fue';},back:function(a){return 'Marcaste que '+esc(a.pname)+' volvió';}};
       el.innerHTML='<ul>'+myChItems.map(function(a,i){return '<li style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span>'+tx[a.act](a)+' <span class="msg" style="margin:0">· '+hhmm(a.at)+'</span></span><button class="s" data-undo="'+i+'">Deshacer</button></li>';}).join('')+'</ul>';
       el.querySelectorAll('[data-undo]').forEach(function(b){b.onclick=function(){b.disabled=true;var it=myChItems[+b.dataset.undo];db.doc('activity/'+it.id).update({undone:true}).catch(function(){});undoAct(it).then(function(r){if(r===false){b.disabled=false;db.doc('activity/'+it.id).update({undone:false}).catch(function(){});return;}say('Deshecho.');loadMyCh();},function(e){b.disabled=false;fail(e);});};});
     },function(){var el=$('myCh');if(el)el.innerHTML='<div class="msg" style="margin:0">No se pudieron cargar tus cambios.</div>';});
@@ -2506,7 +2506,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       case 'purge':return w+' borró definitivamente un chorro de '+P+C;
       case 'purgep':return w+' borró definitivamente a '+P;
       case 'addp':return w+' añadió a '+P;
-      case 'gone':return w+' marcó que '+P+' se ha ido';
+      case 'gone':return a.auto?'🤖 Proceso automático: '+P+' se ha ido ('+LEAVE_H+' h sin chorros)':w+' marcó que '+P+' se ha ido';
       case 'back':return w+' marcó que '+P+' ha vuelto';
       case 'start':return w+' inició la liada'+(a.name?' <b>'+esc(a.name)+'</b>':'');
       case 'end':return w+' finalizó la liada';
