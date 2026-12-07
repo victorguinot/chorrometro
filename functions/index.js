@@ -63,12 +63,12 @@ exports.avisos = onSchedule({ schedule: 'every 1 minutes', region: REGION, timeZ
     const L = sn.exists && sn.data().p ? sn.data() : await rebuildLasts(S.id);
     const last = L.l || {};
     const people = Object.keys(L.p || {}).map((id) => ({ id, ...L.p[id] }));
-    // Salida automática: 6 h sin apuntar nada → se fue media hora después de su último chorro
+    // Salida automática: 4 h sin apuntar nada → se fue media hora después de su último chorro
     for (const p of people) {
       if (p.gone || (p.away || []).some((a) => a.f <= now && !a.t)) continue;
       const back = Math.max(0, ...(p.away || []).map((a) => a.t || 0));
       const ref = Math.max(last[p.id] || Math.max(p.at || 0, S.start || 0), back);
-      if (now - ref < 6 * 3600000) continue;
+      if (now - ref < 4 * 3600000) continue;
       const g = Math.min(ref + 30 * 60000, now);
       await db.doc('people/' + p.id).update({ gone: g, autoGone: g });
       p.gone = g;
