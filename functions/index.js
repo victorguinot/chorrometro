@@ -177,7 +177,7 @@ async function recomputeAccess(withLogs) {
 exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: REGION }, async (ev) => {
   const id = ev.params.id, b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   // resumen para «avisos»
-  if (a && a.sid) await db.doc('lasts/' + a.sid).set({ p: { [id]: pick(a) } }, { mergeFields: ['p.' + id] });
+  if (a && a.sid && !(b && b.sid === a.sid && JSON.stringify(pick(a)) === JSON.stringify(pick(b)))) await db.doc('lasts/' + a.sid).set({ p: { [id]: pick(a) } }, { mergeFields: ['p.' + id] });
   if (b && b.sid && (!a || a.sid !== b.sid)) await db.doc('lasts/' + b.sid).update({ ['p.' + id]: admin.firestore.FieldValue.delete() }).catch(() => {});
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
   if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);

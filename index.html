@@ -1354,7 +1354,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var near=dc!=null&&dc<0.25?cur:(n&&n.km<0.25?n.name:null),km=near&&nrm(near)===nrm(cur)&&dc!=null?dc:(n?n.km:null);
       GPSR={at:now,near:near,cur:cur,km:km,closest:n?n.name:null,ckm:n?n.km:null,noCoords:!!cur&&dc==null,c:c};updWhoLoc();
       var g={at:now,near:near||null,km:km!=null?Math.round(km*1000):null},o=me.gps||{};
-      if((o.near||null)!==g.near||now-(o.at||0)>10*60000||now-gpsLastSave>10*60000&&ask){gpsLastSave=now;me.gps=g;wq(db.doc('people/'+me.id).update({gps:g}).catch(function(){}));}
+      if((o.near||null)!==g.near||now-(o.at||0)>30*60000||ask&&now-gpsLastSave>5*60000){gpsLastSave=now;me.gps=g;wq(db.doc('people/'+me.id).update({gps:g}).catch(function(){}));}
     },function(){gpsBusy=false;});}
   function gpsLine(){var r=GPSR;if(!r||Date.now()-r.at>15*60000)return '';
     if(r.err)return '<div class="msg">📡 No he podido leer el GPS (revisa el permiso de ubicación).</div>';
