@@ -1334,11 +1334,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         :'<div class="msg" style="margin:0 0 10px">El Chorrómetro usa tu ubicación para comprobar que estás en el sitio correcto y avisar si no coincide. Solo se guarda el nombre del sitio más cercano, <b>nunca tus coordenadas</b>.</div><button class="p" id="gaOk" type="button">📡 Permitir ubicación</button>')+
       '<button class="s" id="gaNo" type="button" style="margin-top:8px">Ahora no</button></div>';
     m.hidden=false;var close=function(){m.hidden=true;m.innerHTML='';};
-    $('gaNo').onclick=function(){close();if(denied)try{localStorage.setItem('chorro-gpsden',Date.now());}catch(e){}};
+    $('gaNo').onclick=function(){close();try{localStorage.setItem(denied?'chorro-gpsden':'chorro-gpsno',Date.now());}catch(e){}};
     if($('gaOk'))$('gaOk').onclick=function(){close();navigator.geolocation.getCurrentPosition(function(){try{localStorage.setItem('chorro-gpsok','1');}catch(e){}gpsCheck(false);say('📡 Ubicación activada');},function(e){if(e&&e.code===1)say('📡 Ubicación denegada');},{timeout:15000,enableHighAccuracy:true,maximumAge:60000});};
     return true;}
   function gpsAsk(){if(gpsAsked||tvOn||!navigator.geolocation||!db||!myId||document.hidden)return;gpsAsked=true;
+    var lsg=function(k){try{return localStorage.getItem(k);}catch(e){return null;}};
     var go=function(st){if(st==='granted'){try{localStorage.setItem('chorro-gpsok','1');}catch(e){}gpsCheck(false);return;}
+      if(lsg('chorro-gpsok'))return; /* ya la diste alguna vez: iOS a veces la «olvida», no volvemos a insistir */
+      if(st!=='denied'&&Date.now()-(+lsg('chorro-gpsno')||0)<24*3600000)return;
       if(st==='denied'){var t=0;try{t=+localStorage.getItem('chorro-gpsden')||0;}catch(e){}if(Date.now()-t<24*3600000)return;}
       if(!gpsAskModal(st==='denied'))setTimeout(function(){gpsAsked=false;},20000);};
     if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){go(r.state);},function(){go('prompt');});else go('prompt');}
