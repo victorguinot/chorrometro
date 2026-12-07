@@ -912,7 +912,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     function locSel(id){return '<select id="'+id+'" aria-label="Ubicación">'+locs.slice().sort(function(a,b){return a.localeCompare(b,'es',{sensitivity:'base'});}).map(function(l){return '<option value="'+esc(l)+'">'+esc(l)+'</option>';}).join('')+'<option value="__new">Nuevo…</option></select>';}
     if(v){
       var tl=locTimeline(v),cl=curLoc(v);
-      h+='<div class="sline"><span class="grow">'+(live?'Liada en curso: ':'Liada terminada: ')+'<b>'+esc(sTitle(v))+'</b>, '+(live?'desde las '+hhmm(v.start):dmy(v.start)+' '+hhmm(v.start)+(v.end?'–'+hhmm(v.end):''))+
+      h+='<div class="sline"><span class="grow">'+(live?'Liada en curso: ':'Liada terminada: ')+'<b>'+esc(sTitle(v))+'</b>, '+(live?'desde el '+['dom','lun','mar','mié','jue','vie','sáb'][new Date(v.start).getDay()]+' '+dmy(v.start)+' a las '+hhmm(v.start):dmy(v.start)+' '+hhmm(v.start)+(v.end?'–'+hhmm(v.end):''))+
         (cl?'<br><span class="msg" style="margin:0;display:block">📍 '+(live?(liveGroups(v)?'Ahora: <b>'+esc(liveGroups(v))+'</b>':'Ahora '+(isHouse(cl)?'donde':'en')+' <b>'+esc(cl)+'</b>'):'Sitios: '+esc((function(){var a=[];mainPath(v).concat(sidePlaces(v)).forEach(function(l){if(l&&!a.some(function(z){return nrm(z)===nrm(l);}))a.push(l);});return a.join(' · ');})()||locPath(v)))+'</span>':'')+'</span></div>';
     }else h+='<div class="sline"><span class="grow">'+(actives.length?'Elige una liada.':'Ninguna liada en curso.')+'</span></div>';
     var past=sessions.filter(function(x){return !isActive(x.id)&&(isOwner||mySids[x.id]);});
