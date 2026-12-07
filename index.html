@@ -1323,6 +1323,24 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function gpsHint(){var se=sess(viewSid),me=myPerson();if(!se||!me)return;var cur=plocAt(me,se,Date.now())||'';gpsNow(false).then(function(c){if(!c)return;var n=nearestPlace(c);if(!n||n.km>0.25||nrm(n.name)===nrm(cur))return;var cm=placesMeta[plKey(cur)];if(cm&&cm.lat!=null&&kmD([c.lat,c.lng],[cm.lat,cm.lng])<0.4)return;
       GH={name:n.name,cur:cur,at:Date.now()};renderOdd();});}
   var GH=null;
+  /* 📡 pedir permiso de ubicación al entrar a quien no lo haya dado */
+  var gpsAsked=false;
+  function gpsAskModal(denied){var m=$('shareModal');if(!m||!m.hidden)return false;
+    var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+    m.innerHTML='<div class="sm-card"><div class="sm-head"><b>📡 Activa la ubicación</b></div>'+
+      (denied?'<div class="msg" style="margin:0 0 10px">Tienes la ubicación <b>bloqueada</b> para el Chorrómetro. Sirve para comprobar que estás en el sitio correcto (solo se guarda el nombre del sitio, nunca tus coordenadas).<br><br>Para activarla'+(ios?': <b>Ajustes del iPhone → Privacidad y seguridad → Localización</b> → activada, y en <b>Safari → Sitios web → Ubicación → Preguntar</b>. Luego vuelve a abrir el Chorrómetro.':': toca el 🔒 junto a la dirección → Permisos → Ubicación → Permitir, y recarga.')+'</div>'
+        :'<div class="msg" style="margin:0 0 10px">El Chorrómetro usa tu ubicación para comprobar que estás en el sitio correcto y avisar si no coincide. Solo se guarda el nombre del sitio más cercano, <b>nunca tus coordenadas</b>.</div><button class="p" id="gaOk" type="button">📡 Permitir ubicación</button>')+
+      '<button class="s" id="gaNo" type="button" style="margin-top:8px">Ahora no</button></div>';
+    m.hidden=false;var close=function(){m.hidden=true;m.innerHTML='';};
+    $('gaNo').onclick=function(){close();if(denied)try{localStorage.setItem('chorro-gpsden',Date.now());}catch(e){}};
+    if($('gaOk'))$('gaOk').onclick=function(){close();navigator.geolocation.getCurrentPosition(function(){try{localStorage.setItem('chorro-gpsok','1');}catch(e){}gpsCheck(false);say('📡 Ubicación activada');},function(e){if(e&&e.code===1)say('📡 Ubicación denegada');},{timeout:15000,enableHighAccuracy:true,maximumAge:60000});};
+    return true;}
+  function gpsAsk(){if(gpsAsked||tvOn||!navigator.geolocation||!db||!myId||document.hidden)return;gpsAsked=true;
+    var go=function(st){if(st==='granted'){try{localStorage.setItem('chorro-gpsok','1');}catch(e){}gpsCheck(false);return;}
+      if(st==='denied'){var t=0;try{t=+localStorage.getItem('chorro-gpsden')||0;}catch(e){}if(Date.now()-t<24*3600000)return;}
+      if(!gpsAskModal(st==='denied'))setTimeout(function(){gpsAsked=false;},20000);};
+    if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(function(r){go(r.state);},function(){go('prompt');});else go('prompt');}
+  setTimeout(function(){var iv=setInterval(function(){if(gpsAsked){clearInterval(iv);return;}gpsAsk();},2000);},3000);
   /* 📡 contraste GPS: guarda en la persona solo el sitio guardado más cercano (nunca coordenadas) */
   var GPSR=null,gpsBusy=false,gpsLastSave=0;
   function gpsCheck(ask){var se=sess(viewSid),me=myPerson();if(!db||!se||!me||!isActive(viewSid)||me.gone||gpsBusy)return Promise.resolve();gpsBusy=true;
