@@ -315,6 +315,7 @@ button.go{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);fon
 textarea{width:100%;height:110px;margin-top:8px;font:12px/1.4 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px}
 #logForm.anotarFx{animation:anotarFx 2s ease}@keyframes anotarFx{0%,60%{box-shadow:0 0 0 3px var(--accent,#f5a623);border-radius:12px}100%{box-shadow:0 0 0 0 transparent}}
 .onbL{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;margin-top:8px}.onbI{text-align:left;width:100%}.onbI[disabled]{opacity:.45}
+.spw{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.spc{flex:1 1 200px;border:1px solid var(--line,#2a3a42);border-radius:12px;padding:8px 10px}.spc h4{margin:0 0 6px;font-size:.95em}.spc h4 small{font-weight:400;opacity:.7}.spp{display:inline-flex;align-items:center;gap:4px;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#2a3a42);background:transparent;color:inherit;font:inherit;font-size:.9em;cursor:pointer}.spp.me{font-weight:700;border-color:#3ccf91}.spp[disabled]{cursor:default;opacity:.85}
 .mvw{flex-direction:column;align-items:flex-start}.mvl{display:flex;flex-wrap:wrap;gap:6px 14px}.mvi{display:flex;align-items:center;gap:5px;font-weight:400}.pchip{font-size:.78em;padding:1px 7px;border-radius:9px;background:var(--line);color:var(--ink);white-space:nowrap}
 .plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:0 0 6px;color:var(--mut)}.plg span{display:flex;align-items:center;gap:5px}.plg i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .npc h4{margin:12px 0 4px}.npr{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:5px 0;font-weight:400;text-align:left}.npr input[type=checkbox]{width:18px;height:18px;flex:none;margin:0}.npr select{width:auto}.mvi input[type=checkbox]{width:16px;height:16px;flex:none;margin:0}
@@ -454,6 +455,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
         <h2>Nuevo chorro</h2>
         <div id="logForm"></div>
       </section>
+      <section id="spotsSec" hidden><div id="spotsBox"></div></section>
       <section>
         <h2>Personas</h2>
         <div id="knownBox" hidden><div class="msg" style="margin:0 0 6px">Añadir a alguien que ya ha venido:</div><div id="knownList" class="klist"></div></div>
@@ -1365,24 +1367,24 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(function(){gpsCheck(false);},1500);});
   function ghHtml(b){if(!GH||Date.now()-GH.at>15*60000)return;var d=document.createElement('div');d.className='oddw';d.innerHTML='📍 Parece que estás en <b>'+esc(GH.name)+'</b> y no en '+esc(GH.cur||'—')+'. <button class="s" type="button" style="width:auto;margin:0 0 0 6px">Cambiar mi sitio</button> <button class="lnk" type="button">No</button>';b.insertBefore(d,b.firstChild);
     var bs=d.querySelectorAll('button'),nm=GH.name;bs[0].onclick=function(){GH=null;renderOdd();openMyLoc(nm);};bs[1].onclick=function(){GH=null;renderOdd();};}
-  function openMyLoc(pre){var se=sess(viewSid),p=myPerson();if(!se||!p)return;var m=$('shareModal'),close=function(){m.hidden=true;m.innerHTML='';},now=Date.now(),cur=plocAt(p,se,now)||'',grp=locAtTs(se,now)||'';
+  function openMyLoc(pre,pid){var se=sess(viewSid),me0=myPerson(),p=pid?pById(pid):me0;if(!se||!p)return;var mine=!!(me0&&me0.id===p.id),nmP=esc(p.name);var m=$('shareModal'),close=function(){m.hidden=true;m.innerHTML='';},now=Date.now(),cur=plocAt(p,se,now)||'',grp=locAtTs(se,now)||'';
     var locs=[],addL=function(l){l=(l||'').trim();if(l&&!locs.some(function(z){return nrm(z)===nrm(l);}))locs.push(l);};crowdTL(se).forEach(function(x){addL(x.loc);});locTimeline(se).forEach(function(x){addL(x.loc);});state.people.forEach(function(q){(q.moves||[]).forEach(function(mm){addL(mm.loc);});});var nHere=locs.length;Object.keys(placesMeta).forEach(function(k){addL(placesMeta[k].name);});allLocs().forEach(addL);
     m.hidden=false;m.onclick=function(e){if(e.target===m)close();};
-    m.innerHTML='<div class="sm-card recc"><div class="sm-head"><b>📍 Cambiar mi sitio</b><button class="s" id="mlX" type="button">✕</button></div><div class="msg" style="margin:0 0 8px">Ahora estás en <b>'+esc(cur||'—')+'</b>.</div>'+
-      '<label style="display:block;margin:0 0 8px">Me voy a <select id="mlSel" style="width:auto;max-width:220px;margin:0 0 0 6px">'+(function(){var sp=nowSpots(se).filter(function(x){return nrm(x.loc)!==nrm(cur);});return sp.length?'<optgroup label="Donde hay gente ahora">'+sp.map(function(x){return '<option value="'+esc(x.loc)+'">'+esc(x.loc)+' ('+x.names.length+')</option>';}).join('')+'</optgroup>':'';})()+'<optgroup label="En esta liada">'+locs.slice(0,nHere).map(function(l){return '<option>'+esc(l)+'</option>';}).join('')+'</optgroup>'+(locs.length>nHere?'<optgroup label="Otros sitios">'+locs.slice(nHere).map(function(l){return '<option>'+esc(l)+'</option>';}).join('')+'</optgroup>':'')+'<option value="__n">✏️ Otro sitio…</option></select></label>'+
+    m.innerHTML='<div class="sm-card recc"><div class="sm-head"><b>📍 '+(mine?'Cambiar mi sitio':'Cambiar el sitio de '+nmP)+'</b><button class="s" id="mlX" type="button">✕</button></div><div class="msg" style="margin:0 0 8px">'+(mine?'Ahora estás en':nmP+' está en')+' <b>'+esc(cur||'—')+'</b>.</div>'+
+      '<label style="display:block;margin:0 0 8px">'+(mine?'Me voy a':'Se va a')+' <select id="mlSel" style="width:auto;max-width:220px;margin:0 0 0 6px">'+(function(){var sp=nowSpots(se).filter(function(x){return nrm(x.loc)!==nrm(cur);});return sp.length?'<optgroup label="Donde hay gente ahora">'+sp.map(function(x){return '<option value="'+esc(x.loc)+'">'+esc(x.loc)+' ('+x.names.length+')</option>';}).join('')+'</optgroup>':'';})()+'<optgroup label="En esta liada">'+locs.slice(0,nHere).map(function(l){return '<option>'+esc(l)+'</option>';}).join('')+'</optgroup>'+(locs.length>nHere?'<optgroup label="Otros sitios">'+locs.slice(nHere).map(function(l){return '<option>'+esc(l)+'</option>';}).join('')+'</optgroup>':'')+'<option value="__n">✏️ Otro sitio…</option></select></label>'+
       '<input id="mlNew" placeholder="Nombre del sitio" maxlength="30" hidden style="margin:0 0 8px">'+
       '<label style="display:block;margin:0 0 8px">Desde <input type="datetime-local" id="mlAt" value="'+localInput(now)+'" style="width:auto;margin:0 0 0 6px"></label>'+
       (function(){var ot=state.people.filter(function(q){return q.id!==p.id&&!q.gone;}),pres=ot.filter(function(q){return presentAt(q,se,now);}),here=pres.filter(function(q){return nrm(plocAt(q,se,now)||'')===nrm(cur);}),far=pres.filter(function(q){return here.indexOf(q)<0;}),aw=ot.filter(function(q){return pres.indexOf(q)<0;});
         var row=function(q,tag){return '<label class="mvi"><input type="checkbox" data-mlw="'+q.id+'"> '+esc(q.name)+(tag?' <span class="msg">('+esc(tag)+')</span>':'')+'</label>';};
         var grp=function(t,arr,tg){return arr.length?'<div class="msg" style="margin:6px 0 2px;font-weight:600">'+t+'</div><div class="mvl">'+arr.map(function(q){return row(q,tg?tg(q):'');}).join('')+'</div>':'';};
-        return '<div style="margin:0 0 8px"><div class="msg" style="margin:0 0 4px">👥 ¿Quién se viene contigo? Solo se mueve a quien marques.</div>'+(ot.length?(here.length>1?'<button class="lnk" id="mlAllHere" type="button">Marcar a todos los de '+esc(cur)+'</button>':'')+grp('Contigo en '+esc(cur||'—'),here)+grp('En otros sitios',far,function(q){return plocAt(q,se,now)||'';})+grp('Ausentes ahora',aw,function(){return 'ausente';}):'<div class="msg" style="margin:0">No hay nadie más en la liada ahora mismo.</div>')+'</div>';})()+
-      '<button class="s" id="mlGps" type="button" style="width:auto">🛰️ Detectar con el GPS</button><div class="msg" id="mlMsg"></div>'+
+        return '<div style="margin:0 0 8px"><div class="msg" style="margin:0 0 4px">👥 '+(mine?'¿Quién se viene contigo?':'¿Quién se va con '+nmP+'?')+' Solo se mueve a quien marques.</div>'+(ot.length?(here.length>1?'<button class="lnk" id="mlAllHere" type="button">Marcar a todos los de '+esc(cur)+'</button>':'')+grp((mine?'Contigo en ':'Con '+nmP+' en ')+esc(cur||'—'),here)+grp('En otros sitios',far,function(q){return plocAt(q,se,now)||'';})+grp('Ausentes ahora',aw,function(){return 'ausente';}):'<div class="msg" style="margin:0">No hay nadie más en la liada ahora mismo.</div>')+'</div>';})()+
+      (mine?'<button class="s" id="mlGps" type="button" style="width:auto">🛰️ Detectar con el GPS</button>':'')+'<div class="msg" id="mlMsg"></div>'+
       '<div class="sm-btns"><button class="s" id="mlC" type="button">Cancelar</button><button class="p" id="mlGo" type="button">Guardar</button></div></div>';
     var sl=$('mlSel');if(pre){[].some.call(sl.options,function(o){if(nrm(o.value)===nrm(pre)){sl.value=o.value;return true;}return false;});}
     sl.onchange=function(){$('mlNew').hidden=sl.value!=='__n';if(!$('mlNew').hidden)$('mlNew').focus();};
     $('mlX').onclick=close;$('mlC').onclick=close;
     if($('mlAllHere'))$('mlAllHere').onclick=function(){var on=!this.dataset.on;this.dataset.on=on?'1':'';this.textContent=on?'Desmarcar a todos':'Marcar a todos los de '+cur;var ids={};state.people.forEach(function(q){if(q.id!==p.id&&!q.gone&&presentAt(q,se,now)&&nrm(plocAt(q,se,now)||'')===nrm(cur))ids[q.id]=1;});document.querySelectorAll('[data-mlw]').forEach(function(c){if(ids[c.dataset.mlw])c.checked=on;});};
-    $('mlGps').onclick=function(){$('mlMsg').textContent='Buscando tu ubicación…';gpsNow(true).then(function(c){if(!c){$('mlMsg').textContent='No se pudo obtener la ubicación (revisa el permiso de ubicación).';return;}var n=nearestPlace(c);
+    if($('mlGps'))$('mlGps').onclick=function(){$('mlMsg').textContent='Buscando tu ubicación…';gpsNow(true).then(function(c){if(!c){$('mlMsg').textContent='No se pudo obtener la ubicación (revisa el permiso de ubicación).';return;}var n=nearestPlace(c);
       if(!n||n.km>0.4){$('mlMsg').textContent='No estás cerca de ningún sitio guardado'+(n?' (el más cercano es '+n.name+', a '+(Math.round(n.km*10)/10)+' km)':'')+'. Elige o escribe el sitio.';return;}
       [].some.call(sl.options,function(o){if(nrm(o.value)===nrm(n.name)){sl.value=o.value;return true;}return false;});$('mlNew').hidden=true;$('mlMsg').textContent='Estás en '+n.name+' (a '+Math.round(n.km*1000)+' m).';});};
     $('mlGo').onclick=function(){if(!gate())return;var v=sl.value,loc=v==='__g'?null:(v==='__n'?($('mlNew').value||'').trim():v);if(v==='__n'&&!loc){$('mlMsg').textContent='Escribe el nombre del sitio.';return;}
@@ -1988,11 +1990,26 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
   $('tvBtn').onclick=function(){tvOpen();};
   try{if(new URLSearchParams(location.search).has('tv'))setTimeout(tvOpen,300);}catch(e){}
+  var spotsSig='';
+  function renderSpots(){var box=$('spotsBox');if(!box)return;var se=db&&viewSid&&isActive(viewSid)?sess(viewSid):null;if(!se){if(box.innerHTML)box.innerHTML='';spotsSig='';$('spotsSec').hidden=true;return;}
+    var now=Date.now(),me=myPerson(),g={},ord=[],aw=[];
+    state.people.forEach(function(p){if(p.gone)return;if(!presentAt(p,se,now)){aw.push(p);return;}var l=plocAt(p,se,now)||'¿?',k=nrm(l);if(!g[k]){g[k]={loc:l,ps:[]};ord.push(k);}g[k].ps.push(p);});
+    if(!ord.length&&!aw.length){if(box.innerHTML)box.innerHTML='';spotsSig='';$('spotsSec').hidden=true;return;}$('spotsSec').hidden=false;
+    var cm=function(p){var mine=me&&me.id===p.id;return !!(db&&((mine&&can('myloc'))||isOwner||can('move')||can('times')));};
+    var chip=function(p){var mine=me&&me.id===p.id,ok=cm(p);return '<button type="button" class="spp'+(mine?' me':'')+'" data-spp="'+p.id+'"'+(ok?' title="Cambiar el sitio de '+esc(p.name)+'"':' disabled')+'>'+esc(p.name)+(mine?' (tú)':'')+gpsBadge(p,se,now).replace(/<span class="pchip"/,'<span')+'</button>';};
+    var sp=ord.map(function(k){return g[k];}).sort(function(a,b){return b.ps.length-a.ps.length;});
+    sp.forEach(function(x){x.ps.sort(function(a,b){return a.name.localeCompare(b.name,'es');});});
+    var h='<h2 style="margin:0 0 6px">📍 Dónde está la gente</h2><div class="msg" style="margin:0 0 8px">Toca a una persona para cambiar su sitio.</div><div class="spw">'+
+      sp.map(function(x){return '<div class="spc"><h4>'+esc(x.loc)+hostMark(x.loc)+' <small>· '+x.ps.length+'</small></h4>'+x.ps.map(chip).join('')+'</div>';}).join('')+
+      (aw.length?'<div class="spc" style="opacity:.75"><h4>🚶 Ausentes ahora <small>· '+aw.length+'</small></h4>'+aw.map(function(p){return '<span class="spp" style="cursor:default">'+esc(p.name)+'</span>';}).join('')+'</div>':'')+'</div>';
+    if(h===spotsSig)return;spotsSig=h;box.innerHTML=h;
+    box.querySelectorAll('[data-spp]').forEach(function(b){if(b.disabled)return;b.onclick=function(){openMyLoc(null,b.dataset.spp);};});}
+  setInterval(function(){if(!document.hidden)renderSpots();},30000);
   function onData(){clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
     if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();
     freezeSlots();
-    renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderRoutes();tickScreen();if(tvOn)renderTV();
+    renderSpots();renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderRoutes();tickScreen();if(tvOn)renderTV();
     if(editing&&!getLog(editing)){editing=null;delLog=false;renderEditor();}
   }
   function renderAll(){peopleSig='';onData();renderEditor();renderSessionBar();}
