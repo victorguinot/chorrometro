@@ -1098,7 +1098,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   var resumenQ=null,anotarQ=null,qTemp=null,csvQ=null,csvAtajo='';try{var _q=new URLSearchParams(location.search);if(_q.has('anotar'))anotarQ=_q.get('anotar')||'';if(_q.has('temp')){var _t=parseFloat(String(_q.get('temp')).replace(',','.'));if(!isNaN(_t))qTemp=_t;}if(_q.has('csv'))csvQ=_q.get('csv')||'';if(_q.has('atajo'))csvAtajo=_q.get('atajo')||'';if(_q.has('resumen'))resumenQ=_q.get('resumen')||'';}catch(e){}
   function doAnotar(){if(anotarQ===null||!$('addLog'))return;var v0=parseFloat(String(anotarQ).replace(',','.'));anotarQ=null;
     try{history.replaceState(null,'',location.pathname);}catch(e){}
-    var m=$('shareModal'),mp=myPerson(),pid=(mp&&mp.id)||(sel&&sel!=='__new'?sel:(state.people[0]&&state.people[0].id)),amt=(!isNaN(v0)&&v0>0)?v0:(parseFloat($('amt').value)||1),busy=false;
+    var m=$('shareModal'),mp=myPerson(),pid=(mp&&mp.id)||(sel&&sel!=='__new'?sel:(state.people[0]&&state.people[0].id)),fixA=!isNaN(v0)&&v0>0,amt=fixA?v0:usualAmt(pid),busy=false;
     function draw(){var amts=AMOUNTS.slice();if(amts.indexOf(amt)<0){amts.push(amt);amts.sort(function(a,b){return a-b;});}
       m.hidden=false;m.innerHTML='<div class="sm-card qa"><div class="sm-head"><b>💧 Anotar chorro</b><button class="s" id="qaX">Cerrar</button></div>'+
         '<div class="msg" style="margin:0 0 8px">'+esc(sTitle(sess(viewSid)))+' · ahora, '+hhmm(Date.now())+'</div>'+
@@ -1106,8 +1106,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         '<label class="qal">Cantidad</label><div class="qaa">'+amts.map(function(a){return '<button type="button" data-qa="'+a+'" class="'+(a===amt?'on':'')+'">'+fmt(a)+'</button>';}).join('')+'</div>'+
         '<button class="p qago" id="qaGo" type="button">Registrar '+fmt(amt)+' ml</button><div class="msg" id="qaMsg"></div></div>';
       $('qaX').onclick=function(){m.hidden=true;m.innerHTML='';};
-      $('qaWho').onchange=function(){pid=this.value;};
-      m.querySelectorAll('[data-qa]').forEach(function(b){b.onclick=function(){amt=+b.dataset.qa;draw();};});
+      $('qaWho').onchange=function(){pid=this.value;if(!fixA){amt=usualAmt(pid);draw();}};
+      m.querySelectorAll('[data-qa]').forEach(function(b){b.onclick=function(){amt=+b.dataset.qa;fixA=true;draw();};});
       $('qaGo').onclick=function(){if(busy||!gate(true))return;busy=true;this.disabled=true;this.textContent='Registrando…';
         sel=pid;selTouched=true;renderForm();if($('amt')){$('amt').innerHTML=amtOptions(amt);$('amt').value=String(amt);}if($('when')){$('when').value=localInput(Date.now());whenDirty=false;}
         var b=$('addLog');if(b){clearWarn();b.click();}
