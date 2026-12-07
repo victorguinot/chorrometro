@@ -948,8 +948,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(live&&locOpen&&(isOwner||can('move'))){var prs=state.people.filter(function(p){return !p.gone;});h+='<div class="srow"><span>Nueva ubicación:</span>'+locSel('lLoc')+'<input id="lName" placeholder="Nombre (p. ej. Pol)" maxlength="30" aria-label="Nueva ubicación"><label>desde <input type="datetime-local" id="lAt" min="'+localInput(v.start)+'" value="'+localInput(Date.now())+'"></label><button class="lnk" id="lAt0" type="button">desde el inicio</button><button class="go" id="lGo">Cambiar</button></div>'+
         (prs.length?'<div class="srow mvw"><span>¿Quién se mueve? <span class="msg">(solo los marcados)</span> <button class="lnk" id="mvAll" type="button">Todos</button> · <button class="lnk" id="mvNone" type="button">Nadie</button></span><div class="mvl">'+prs.map(function(p){var on=!!(mvSel&&mvSel[p.id]===true),pl=plocAt(p,v,Date.now());return '<label class="mvi"><input type="checkbox" data-mv="'+p.id+'"'+(on?' checked':'')+'> '+esc(p.name)+(isSplit(p,v)?' <span class="msg" style="margin:0">📍'+esc(pl)+'</span>':'')+'</label>';}).join('')+'</div></div>':'');}
     if(db&&(isOwner||canWrite)){
- var showNew=(isOwner&&newOpen)||(!actives.length&&(isOwner||can('start')));
-      if(actives.length&&isOwner)h+='<button id="nBtn" class="'+(showNew?'':'go')+'">'+(showNew?'Cancelar':'🏁 Terminar y empezar otra')+'</button>';
+ var showNew=!actives.length&&(isOwner||can('start'));
       if(showNew)h+='<div class="srow"><label>Chill de '+locSel('sLoc')+'</label><input id="sName" placeholder="Nombre (p. ej. Víctor)" maxlength="30" aria-label="Nuevo lugar de la liada"><button class="go" id="sStart">'+(actives.length&&isOwner?'🏁 Terminar la actual e iniciar':'Iniciar liada')+'</button></div><div id="sWho" class="swho"></div>';
     }
     el.innerHTML=h;
