@@ -1207,12 +1207,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       clearWarn();
       var P0=pById(pid),SE0=sess(viewSid);
       if(P0&&SE0&&isActive(viewSid)&&skipAsk!==pid&&Date.now()-(P0.at||0)>180000){var first=!state.logs.some(function(l){return l.pid===pid;}),back=!!P0.gone||(P0.away||[]).some(function(x){return x.f<=ts&&!x.t;});
-        if(first||back){askLoc(P0,SE0,ts,back?'Vuelve a la liada':'Es su primer chorro de la liada').then(function(loc){var cur=plocAt(P0,SE0,ts)||'';var done=function(){skipAsk=pid;var b=$('addLog');if(b)b.click();skipAsk=null;};
+        if(first||back){askLoc(P0,SE0,ts,back?'Vuelve a la liada':'Es su primer chorro de la liada').then(function(loc){var cur=plocAt(P0,SE0,ts)||'';/* el atajo se lanza ya, con el toque de elegir sitio: si espera a guardar el sitio en Firebase, iOS ya no lo deja abrir */if(scWanted(pid)&&isActive(viewSid)){var sL=loc||cur||curLoc(SE0)||'';if(IOS&&!window.CHORRO_STANDALONE)copyText('CHORRO;'+fmt(a)+';'+sL);scLaunch(scUrl(fmt(a)+';'+sL));scPre=pid;}var done=function(){skipAsk=pid;var b=$('addLog');if(b)b.click();skipAsk=null;scPre=null;};
             if(!loc||nrm(loc)===nrm(cur)){done();return;}
             var mv=(P0.moves||[]).filter(function(m){return m.at<ts-30000;});mv.push({loc:loc,at:ts});var upd={moves:mv};
-            (db?wq(db.doc('people/'+pid).update(upd)):Promise.resolve()).then(function(){P0.moves=mv;logAct({act:'mymove',pname:P0.name,loc:loc});done();},fail);
+            (db?wq(db.doc('people/'+pid).update(upd)):Promise.resolve()).then(function(){P0.moves=mv;logAct({act:'mymove',pname:P0.name,loc:loc});done();},function(e){scPre=null;fail(e);});
           },function(){});return;}}
-      var scL=plocAt(pById(pid),sess(viewSid),ts)||curLoc(sess(viewSid))||'',scU=(scWanted(pid)&&isActive(viewSid))?scUrl(fmt(a)+';'+scL):null,scClip=false;if(scU){if(IOS&&!window.CHORRO_STANDALONE)scClip=copyText('CHORRO;'+fmt(a)+';'+scL);scLaunch(scU);}
+      var scL=plocAt(pById(pid),sess(viewSid),ts)||curLoc(sess(viewSid))||'',scU=(scWanted(pid)&&isActive(viewSid)&&scPre!==pid)?scUrl(fmt(a)+';'+scL):null,scClip=false;if(scU){if(IOS&&!window.CHORRO_STANDALONE)scClip=copyText('CHORRO;'+fmt(a)+';'+scL);scLaunch(scU);}
       addBusy=true;btn.disabled=true;btn.textContent='Registrando…';
       opAddLog(pid,ts,a).then(function(id){
         lastAdd={pid:pid,at:Date.now()};var mp0=myPerson();if(mp0&&mp0.id===pid&&isActive(viewSid))gpsHint();
@@ -2278,7 +2278,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     purgePend=null;b.disabled=true;opPurge(t).then(function(){},function(e){b.disabled=false;fail(e);});
   };
   /* atajo de iPhone */
-  var scOn=false;try{scOn=localStorage.getItem('fichajes-sc')==='1';}catch(e){}
+  var scPre=null,scOn=false;try{scOn=localStorage.getItem('fichajes-sc')==='1';}catch(e){}
   function scLine(pid,ts,amt){var d=new Date(ts);return name(pid)+';'+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)+';'+hhmm(ts)+';'+fmt(amt);}
   function scUrl(line){return 'shortcuts://run-shortcut?name='+encodeURIComponent('ChorriTime')+'&input=text&text='+encodeURIComponent(line);}
   function scMe(){return myAcct||myPick||'';}
