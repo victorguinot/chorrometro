@@ -1262,7 +1262,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(onbDone||!db||!myId||acctMap[myId])return;onbDone=true;
     var m=$('shareModal');
     Promise.all([db.collection('people').limit(1000).get(),userNs&&userNs.me?Promise.resolve(userNs.me()).catch(function(){return null;}):null]).then(function(rr){var s=rr[0],gp=rr[1],gname=(gp&&gp.name)||'';
-      var mp={};s.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=mp[k]||(mp[k]={name:x.name,n:0,sids:{}});if(x.sid&&!e.sids[x.sid]){e.sids[x.sid]=1;e.n++;}if(nrm(x.name)===k)e.name=x.name;});
+      var mp={};s.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=mp[k]||(mp[k]={name:x.name,n:0,sids:{}});if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}if(nrm(x.name)===k)e.name=x.name;});
       var taken={};Object.keys(acctMap).forEach(function(id){taken[canon(acctMap[id])]=1;});
       var L=Object.keys(mp).map(function(k){return mp[k];}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name);});
       function strip(x){return nrm(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
@@ -1289,7 +1289,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(!db||knownBusy)return;knownBusy=true;
     db.collection('people').limit(1000).get().then(function(s){
       var m={};s.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,n:0,at:-1,pr:-1,sids:{}});
-        if(x.sid&&!e.sids[x.sid]){e.sids[x.sid]=1;e.n++;}var pr=nrm(x.name)===k?1:0;if(pr>e.pr||(pr===e.pr&&(x.at||0)>e.at)){e.pr=pr;e.at=x.at||0;e.name=x.name;}});
+        if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}var pr=nrm(x.name)===k?1:0;if(pr>e.pr||(pr===e.pr&&(x.at||0)>e.at)){e.pr=pr;e.at=x.at||0;e.name=x.name;}});
       Object.keys(acctMap).forEach(function(id){var nm=acctMap[id],k=canon(nm);if(nm&&!m[k])m[k]={name:nm,n:0,at:-1,pr:1,sids:{},acc:true};});
       known=m;knownBusy=false;renderKnown();if($('sWho'))renderStartWho();
     },function(){knownBusy=false;});
@@ -2844,7 +2844,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   (function(){[['cfgShare','qrBtn'],['cfgShare','qrBox'],['cfgData','bkBtn'],['cfgView','asUserBtn']].forEach(function(x){var a=$(x[0]),b=$(x[1]);if(a&&b)a.appendChild(b);});})();
   function renderCfg(){var own=realOwner&&isOwner;renderPush();renderWidget();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderGente();}}
   var PNL=null,pnEd=null,pnQ='';
-  function renderPnBox(force){var box=$('pnBox');if(!box||!db)return;if(!PNL||force){box.innerHTML='<div class="empty">Cargando…</div>';db.collection('people').limit(2000).get().then(function(sn){var m={};sn.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,sids:{},n:0,last:0});if(x.sid&&!e.sids[x.sid]){e.sids[x.sid]=1;e.n++;}if((x.at||0)>e.last){e.last=x.at||0;e.name=x.name;}});PNL=Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return a.name.localeCompare(b.name,'es');});renderPnBox();},function(e){box.innerHTML='<div class="empty">No se pudo cargar: '+esc(e.message||e)+'</div>';});return;}
+  function renderPnBox(force){var box=$('pnBox');if(!box||!db)return;if(!PNL||force){box.innerHTML='<div class="empty">Cargando…</div>';db.collection('people').limit(2000).get().then(function(sn){var m={};sn.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,sids:{},n:0,last:0});if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}if((x.at||0)>e.last){e.last=x.at||0;e.name=x.name;}});PNL=Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return a.name.localeCompare(b.name,'es');});renderPnBox();},function(e){box.innerHTML='<div class="empty">No se pudo cargar: '+esc(e.message||e)+'</div>';});return;}
     var q=canon(pnQ||''),L=PNL.filter(function(x){return !q||canon(x.name).indexOf(q)>=0;});
     box.innerHTML='<input id="pnQ" placeholder="Buscar persona…" value="'+esc(pnQ)+'" style="width:100%;margin:4px 0 8px"><div>'+(L.length?L.map(function(x){var ed=pnEd===canon(x.name);return '<div class="row prow"><span class="pnm">'+esc(x.name)+hostMark(x.name)+' <span class="msg">· '+x.n+' liada'+(x.n===1?'':'s')+'</span></span><span class="pbt"><button class="s'+(ed?' go':'')+'" data-pned="'+esc(x.name)+'" type="button">✎ Nombre</button></span></div>'+(ed?'<div class="rtrow" style="margin:0 0 8px"><input id="pnNew" maxlength="30" value="'+esc(x.name)+'" style="flex:1"><button class="go" id="pnOk" type="button">Guardar</button><button class="s" id="pnNo" type="button">Cancelar</button></div><div class="msg" id="pnMsg2"></div>':'');}).join(''):'<div class="empty">Nadie con ese nombre.</div>')+'</div>';
     $('pnQ').oninput=function(){pnQ=this.value;var c=this.selectionStart;renderPnBox();var i=$('pnQ');i.focus();try{i.setSelectionRange(c,c);}catch(e){}};
