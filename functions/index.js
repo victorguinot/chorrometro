@@ -179,9 +179,22 @@ exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: RE
   // resumen para «avisos»
   if (a && a.sid && !(b && b.sid === a.sid && JSON.stringify(pick(a)) === JSON.stringify(pick(b)))) await db.doc('lasts/' + a.sid).set({ p: { [id]: pick(a) } }, { mergeFields: ['p.' + id] });
   if (b && b.sid && (!a || a.sid !== b.sid)) await db.doc('lasts/' + b.sid).update({ ['p.' + id]: admin.firestore.FieldValue.delete() }).catch(() => {});
+  // 🤖 salida automática recién marcada → aviso a esa persona
+  if (a && a.gone && a.autoGone === a.gone && !(b && b.autoGone === a.autoGone)) { try { await avisoAutoFin(id, a); } catch (e) { console.log('autofin', e.message); } }
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
   if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);
 });
+async function avisoAutoFin(pid, p) {
+  if (!p.name || Date.now() - (p.gone || 0) > 12 * 3600000) return;
+  const [accSnap, alSnap] = await Promise.all([db.collection('accounts').get(), db.doc('aliases/map').get()]);
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
+  const k = canon(p.name), owners = accSnap.docs.filter((d) => d.data().name && canon(d.data().name) === k).map((d) => d.id);
+  const hh = new Date(p.gone).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  for (const uid of owners) {
+    const pd = await db.doc('push/' + uid).get(); if (!pd.exists) continue; const P = pd.data();
+    await send(uid, P.tokens, { title: '🤖 Fin automático', body: 'Parece que hace rato que te has ido, se ha marcado tu salida a las ' + hh + '. Pulsa para más opciones.', tag: 'autofin-' + pid, url: URL + '?autofin=' + pid });
+  }
+}
 async function avisoApuntado(l) {
   if (!l.ts || Math.abs(Date.now() - l.ts) > 6 * 3600000) return; // solo chorros recientes
   const pd = await db.doc('people/' + l.pid).get(); if (!pd.exists) return;
