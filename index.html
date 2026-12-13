@@ -2064,7 +2064,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     bad=bad.filter(function(p){return !fixGoneDone[p.id+':'+p.gone];});if(!bad.length)return;bad.forEach(function(p){fixGoneDone[p.id+':'+p.gone]=1;});
     bad.forEach(function(p){p.gone=null;wq(db.doc('people/'+p.id).update({gone:null,autoGone:firebase.firestore.FieldValue.delete()}));});
     say('↩️ '+bad.length+' persona'+(bad.length===1?'':'s')+' vuelve'+(bad.length===1?'':'n')+' a estar en la liada (el cierre automático las sacó por error).');}
-  function onData(){setTimeout(afCheck,800);setTimeout(fixBadGone,1500);clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
+  function onData(){setTimeout(afCheck,800);clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
     if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();
     freezeSlots();
