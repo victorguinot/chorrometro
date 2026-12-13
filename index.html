@@ -725,14 +725,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(!isOwner&&db){var b0=$('sStart');if(b0)b0.disabled=true;db.collection('sessions').where('end','==',null).get().then(function(q){if(q.docs.some(function(d){return !d.data().deleted;})){say('Ya hay una liada en curso. Solo el organizador puede abrir otra.');if(b0)b0.disabled=false;return;}startSession2();},function(){startSession2();});return;}
     startSession2();}
   var SW=null,swQ='',swTouched=false;
-  function renderStartWho(){var box=$('sWho');if(!box)return;if(known===null){box.innerHTML='<div class="msg" style="margin:6px 0 0">Cargando gente…</div>';loadKnown();return;}
+  function renderStartWho(){var box=$('sWho');if(!box)return;if(known===null)loadKnown();var KN=kn();if(!KN){box.innerHTML='<div class="msg" style="margin:6px 0 0">Cargando gente…</div>';return;}
     if(SW===null)SW={};if(!swTouched&&myAcct&&!SW[canon(myAcct)])SW[canon(myAcct)]=myAcct;
-    var L=Object.keys(known).map(function(k){return known[k];}).sort(function(a,b){return (b.n-a.n)||a.name.localeCompare(b.name,'es');});Object.keys(SW).forEach(function(k){if(!known[k])L.unshift({name:SW[k],n:0});});
+    var L=Object.keys(KN).map(function(k){return KN[k];}).sort(function(a,b){return (b.n-a.n)||a.name.localeCompare(b.name,'es');});Object.keys(SW).forEach(function(k){if(!KN[k])L.unshift({name:SW[k],n:0});});
     var q=canon(swQ||''),vis=L.filter(function(e){return SW[canon(e.name)]||!q||canon(e.name).indexOf(q)>=0;}),n=Object.keys(SW).length;
     box.innerHTML='<div class="msg" style="margin:8px 0 6px">👥 <b>¿Quiénes la empiezan?</b> '+(n?n+' marcad'+(n===1?'o':'os'):'Nadie marcado')+' · se añadirán al iniciar.</div><div class="swl">'+vis.slice(0,40).map(function(e){var on=!!SW[canon(e.name)];return '<button type="button" class="'+(on?'go':'s')+'" data-sw="'+esc(e.name)+'">'+(on?'✓ ':'')+esc(e.name)+'</button>';}).join('')+'</div><div class="cfgRow" style="gap:6px;margin-top:6px"><input id="swQ" placeholder="Buscar o nombre nuevo…" maxlength="30" value="'+esc(swQ)+'" style="flex:1"><button class="s" id="swAdd" type="button" style="width:auto">+ Añadir</button></div>';
     box.querySelectorAll('[data-sw]').forEach(function(b){b.onclick=function(){var nm=b.dataset.sw,k=canon(nm);swTouched=true;if(SW[k])delete SW[k];else SW[k]=nm;renderStartWho();};});
     $('swQ').oninput=function(){swQ=this.value;var c=this.selectionStart;renderStartWho();var i=$('swQ');i.focus();try{i.setSelectionRange(c,c);}catch(e){}};
-    var add=function(){var v=($('swQ').value||'').trim().replace(/\s+/g,' ');if(!v)return;var k=canon(v),ex=known[k];SW[k]=ex?ex.name:v;swQ='';renderStartWho();};$('swAdd').onclick=add;$('swQ').onkeydown=function(e){if(e.key==='Enter')add();};}
+    var add=function(){var v=($('swQ').value||'').trim().replace(/\s+/g,' ');if(!v)return;var k=canon(v),ex=KN[k];SW[k]=ex?ex.name:v;swQ='';renderStartWho();};$('swAdd').onclick=add;$('swQ').onkeydown=function(e){if(e.key==='Enter')add();};}
   function startSession2(){
     var loc=($('sLoc').value==='__new'?$('sName').value:$('sLoc').value).trim();
     if(!loc){say('Elige o escribe dónde es la liada.');return;}
@@ -1030,7 +1030,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     undoT=setTimeout(function(){u.hidden=true;},id?8000:3500);
   }
   /* «+ Otra persona»: sugerencias con la gente que ya existe en la base de datos */
-  function renderWhoKn(){var box=$('whoKn');if(!box)return;if(!known){box.innerHTML='<span class="msg" style="margin:0">Cargando gente…</span>';return;}
+  function renderWhoKn(){var box=$('whoKn');if(!box)return;var known=kn();if(!known){box.innerHTML='<span class="msg" style="margin:0">Cargando gente…</span>';return;}
     var q=nrm(whoNewText),inC={};state.people.forEach(function(p){inC[canon(p.name)]=1;});
     var list=Object.keys(known).filter(function(k){return !inC[k]&&(!q||nrm(known[k].name).indexOf(q)>=0);}).map(function(k){return known[k];})
       .sort(function(a,b){var ea=q&&nrm(a.name)===q?1:0,eb=q&&nrm(b.name)===q?1:0;return (eb-ea)||(b.n-a.n)||a.name.localeCompare(b.name,'es');});
@@ -1266,7 +1266,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var w=db?db.doc('people/'+p.id).update(upd).then(function(){p.moves=moves;if(!se)return;return Promise.all(state.logs.filter(function(l){return l.pid===p.id;}).map(function(l){var nl=plocAt(p,se,l.ts)||null;return nl!==(l.loc||null)?db.doc('logs/'+l.id).update({loc:nl}):null;})).then(function(){return saveRpath(se);});}):(function(){p.at=upd.at;p.away=upd.away;p.gone=upd.gone;p.moves=moves;saveLocal();onData();return Promise.resolve();})();
     w.then(function(){tEdit=null;tDraft=null;peopleSig='';onData();say('Horarios de '+p.name+' guardados.');},fail);
   }
-  var known=null,knownBusy=false;
+  var known=null,knownBusy=false,knownC=null;
+  try{var kc=JSON.parse(localStorage.getItem('chorro-known')||'null');if(kc&&kc.m)knownC=kc.m;}catch(e){}
+  function kn(){return known||knownC;}
+  setTimeout(function(){var iv=setInterval(function(){if(db&&viewSid){clearInterval(iv);if(known===null)loadKnown();}},1500);},2500);
   /* primera vez: elegir quién eres */
   var onbDone=false;
   function maybeOnboard(){
@@ -1302,15 +1305,15 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var m={};s.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,n:0,at:-1,pr:-1,sids:{}});
         if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}var pr=nrm(x.name)===k?1:0;if(pr>e.pr||(pr===e.pr&&(x.at||0)>e.at)){e.pr=pr;e.at=x.at||0;e.name=x.name;}});
       Object.keys(acctMap).forEach(function(id){var nm=acctMap[id],k=canon(nm);if(nm&&!m[k])m[k]={name:nm,n:0,at:-1,pr:1,sids:{},acc:true};});
-      known=m;knownBusy=false;renderKnown();if($('sWho'))renderStartWho();
+      known=m;knownBusy=false;try{var cm={};Object.keys(m).forEach(function(k){cm[k]={name:m[k].name,n:m[k].n,at:m[k].at,acc:m[k].acc||undefined,sids:{}};});localStorage.setItem('chorro-known',JSON.stringify({at:Date.now(),m:cm}));knownC=cm;}catch(e){}renderKnown();if($('sWho'))renderStartWho();
     },function(){knownBusy=false;});
   }
   function knownMatch(n){var k=canon(n);return known&&known[k]?known[k].name:n;}
   function renderKnown(){renderWhoKn();
     var box=$('knownBox');if(!box)return;
-    if(!db||!known||!viewSid||!canWrite||(!isActive(viewSid)&&!pastEdit())){box.hidden=true;return;}
+    var KN=kn();if(!db||!KN||!viewSid||!canWrite||(!isActive(viewSid)&&!pastEdit())){box.hidden=true;return;}
     var inC={};state.people.forEach(function(p){inC[canon(p.name)]=1;});
-    var q=nrm($('newName').value),list=Object.keys(known).filter(function(k){return !inC[k]&&(!q||nrm(known[k].name).indexOf(q)>=0);}).map(function(k){return known[k];});
+    var q=nrm($('newName').value),list=Object.keys(KN).filter(function(k){return !inC[k]&&(!q||nrm(KN[k].name).indexOf(q)>=0);}).map(function(k){return KN[k];});
     list.sort(function(a,b){return (b.n-a.n)||a.name.localeCompare(b.name,'es');});
     box.hidden=!list.length;
     $('knownList').innerHTML=list.map(function(e){return '<button class="s" data-kn="'+esc(e.name)+'"'+(e.acc?' title="Registrado en la app, aún sin liadas"':'')+'>+ '+esc(e.name)+(e.acc?' 🆕':'')+(e.n>1?'<span class="kn">'+e.n+'</span>':'')+'</button>';}).join('');
