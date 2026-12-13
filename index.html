@@ -3182,9 +3182,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
   function renderPlaces2(box){
     var L=placeStatsAll(plData),ed=canWrite&&can('places'),withLoc=L.filter(function(o){return o.meta.lat!=null;});
-    var noLoc=L.filter(function(o){return o.meta.lat==null;});
-    var h='<h2>📍 Lugares</h2><div class="msg">Cada sitio donde ha habido liada, con su ubicación y tipo. Con la ubicación puesta aparecen en el mapa.</div>'+
-      (noLoc.length?'<div class="oddw"><b>📍 '+noLoc.length+(noLoc.length===1?' sitio sin ubicación':' sitios sin ubicación')+'</b> · no salen en los mapas'+(ed?'. Toca uno para ponérsela:':':')+'<div class="cfgRow" style="margin-top:6px">'+noLoc.map(function(o){return ed?'<button class="s" data-plgo="'+esc(o.k)+'" type="button">'+esc(o.meta.name||o.name)+'</button>':'<span class="msg" style="margin:0 6px 0 0">'+esc(o.meta.name||o.name)+'</span>';}).join('')+'</div></div>':'')+
+    var noLoc=L.filter(function(o){return o.meta.lat==null||!o.meta.type;});
+    var nLoc=noLoc.filter(function(o){return o.meta.lat==null;}).length,nTy=noLoc.filter(function(o){return !o.meta.type;}).length;
+    var h=(noLoc.length?'<div class="oddw" style="margin:0 0 12px"><b>⚠️ '+noLoc.length+(noLoc.length===1?' dirección incompleta':' direcciones incompletas')+'</b>'+
+        '<div class="msg" style="margin:2px 0 0">'+[nLoc?nLoc+' sin coordenadas (no salen en los mapas)':'',nTy?nTy+' sin tipo':''].filter(Boolean).join(' · ')+(ed?'. Toca uno para completarlo:':'.')+'</div>'+
+        '<div class="cfgRow" style="margin-top:6px">'+noLoc.map(function(o){var miss=(o.meta.lat==null?'📍':'')+(!o.meta.type?'🏷️':''),t=(o.meta.lat==null?'sin coordenadas':'')+(o.meta.lat==null&&!o.meta.type?' y ':'')+(!o.meta.type?'sin tipo':'');
+          return ed?'<button class="s" data-plgo="'+esc(o.k)+'" type="button" title="'+t+'">'+esc(o.meta.name||o.name)+' <span style="opacity:.75">'+miss+'</span></button>':'<span class="msg" style="margin:0 6px 0 0" title="'+t+'">'+esc(o.meta.name||o.name)+' '+miss+'</span>';}).join('')+'</div>'+
+        '<div class="msg" style="margin:6px 0 0">📍 = faltan coordenadas · 🏷️ = falta el tipo</div></div>':'')+
+      '<h2>📍 Lugares</h2><div class="msg">Cada sitio donde ha habido liada, con su ubicación y tipo. Con la ubicación puesta aparecen en el mapa.</div>'+
       '<div class="pltop"><select id="plMetric"><option value="ml"'+(plMetric==='ml'?' selected':'')+'>Mililitros</option><option value="n"'+(plMetric==='n'?' selected':'')+'>Nº de chorros</option><option value="nch"'+(plMetric==='nch'?' selected':'')+'>Nº de visitas</option><option value="h"'+(plMetric==='h'?' selected':'')+'>Horas</option></select><select id="plMode"><option value="circ"'+(plMode==='circ'?' selected':'')+'>Círculos</option><option value="heat"'+(plMode==='heat'?' selected':'')+'>Mapa de calor</option></select><span class="msg" style="margin:0">'+withLoc.length+' de '+L.length+' con ubicación</span></div>'+
       '<div id="plMap"></div>';
     function wnames(w){var n=w.map(function(o){return esc(o.meta.name||o.name);});return n.length>3?n.slice(0,3).join(', ')+' <span class="msg" style="margin:0">y '+(n.length-3)+' más</span>':n.join(', ');}
