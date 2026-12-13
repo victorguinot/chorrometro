@@ -1043,7 +1043,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   var whoNewText='',myChOpen=false,bulkOpen=false,bulkText='',bulkPlan=null;
   var myChItems=[];
   function loadMyCh(){
-    db.collection('activity').where('sid','==',viewSid).get().then(function(s){
+    db.collection('activity').where('sid','==',viewSid).where('by','==',myId).get().then(function(s){
       var ok={add:1,del:1,delp:1,pren:1,gone:1,back:1};
       myChItems=s.docs.map(function(d){var x=d.data(),o={id:d.id};for(var k in x)o[k]=x[k];return o;}).filter(function(x){return x.by===myId&&ok[x.act]&&!x.undone;}).sort(function(a,b){return b.at-a.at;}).slice(0,8);
       var el=$('myCh');if(!el)return;
@@ -3346,13 +3346,19 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   var autoH=0,autoBusy=false;
   var prevActs=null,endLocal=null;
   function showSummaryOf(sid){if(!sess(sid))return;follow=false;setView(sid);setTimeout(function(){openShare();},900);}
+  /* foto barata de una liada: si es la que estoy viendo, de memoria (0 lecturas); si no, del resumen lasts/{sid} (1 lectura) */
+  function liadaSnap(sid){
+    if(sid===viewSid&&state.people){var last={};state.logs.forEach(function(l){if(l.ts&&(!last[l.pid]||l.ts>last[l.pid]))last[l.pid]=l.ts;});
+      return Promise.resolve({people:state.people.map(function(p){return {id:p.id,d:{name:p.name,at:p.at,gone:p.gone,away:p.away||[]}};}),last:last});}
+    return db.doc('lasts/'+sid).get().then(function(d){var x=d.exists?d.data():null;if(!x||!x.p)return null;
+      return {people:Object.keys(x.p).map(function(id){return {id:id,d:x.p[id]};}),last:x.l||{}};}).catch(function(){return null;});}
   var LEAVE_H=4,LEAVE_PAD=30*60000,leaveBusy=false;
   function autoLeave(){
     if(!db||!isOwner||!actives.length||leaveBusy)return;leaveBusy=true;var now=Date.now();
     Promise.all(actives.slice().map(function(sid){var se=sess(sid);if(!se)return null;
-      return Promise.all([db.collection('people').where('sid','==',sid).get(),db.collection('logs').where('sid','==',sid).get()]).then(function(rr){
-        var last={};rr[1].docs.forEach(function(d){var l=d.data();if(l.ts&&l.ts<=now&&(!last[l.pid]||l.ts>last[l.pid]))last[l.pid]=l.ts;});
-        return Promise.all(rr[0].docs.map(function(d){var p=d.data();var aw0=p.away||[],aw1=aw0.filter(function(a){return !(a.t&&a.t-a.f<=10*60000);});if(aw1.length<aw0.length){p.away=aw1;db.doc('people/'+d.id).update({away:aw1}).catch(function(){});}if(p.gone)return null;if((p.away||[]).some(function(a){return a.f<=now&&!a.t;}))return null;
+      return liadaSnap(sid).then(function(S){if(!S)return null;
+        var last=S.last;
+        return Promise.all(S.people.map(function(d){var p=Object.assign({},d.d);var aw0=p.away||[],aw1=aw0.filter(function(a){return !(a.t&&a.t-a.f<=10*60000);});if(aw1.length<aw0.length){p.away=aw1;db.doc('people/'+d.id).update({away:aw1}).catch(function(){});}if(p.gone)return null;if((p.away||[]).some(function(a){return a.f<=now&&!a.t;}))return null;
           var back=0;(p.away||[]).forEach(function(a){if(a.t>back)back=a.t;});var ref=Math.max(last[d.id]||Math.max(p.at||0,se.start||0),back);
           if(now-ref<LEAVE_H*3600000)return null;var g=Math.min(ref+LEAVE_PAD,now);
           return db.doc('people/'+d.id).update({gone:g,autoGone:g}).then(function(){logAct({act:'gone',pname:p.name,sid:sid,auto:true});});}));});
@@ -3364,9 +3370,9 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     autoBusy=true;
     Promise.all(actives.slice().map(function(sid){
       var se=sess(sid);if(!se)return null;
-      return Promise.all([db.collection('logs').where('sid','==',sid).get(),db.collection('activity').where('sid','==',sid).get()]).then(function(rr){var s=rr[0];
-        var last=0;s.docs.forEach(function(d){var t=d.data().ts;if(t>last)last=t;});
-        var lastAct=0;rr[1].docs.forEach(function(d){var x=d.data();if((x.act==='add'||x.act==='addp'||x.act==='start'||x.act==='reopen')&&x.at>lastAct)lastAct=x.at;});
+      return liadaSnap(sid).then(function(S){if(!S)return null;
+        var last=0;Object.keys(S.last).forEach(function(k){if(S.last[k]>last)last=S.last[k];});
+        var lastAct=0;S.people.forEach(function(x){if((x.d.at||0)>lastAct)lastAct=x.d.at;});
         var ref=Math.max(last||se.start,lastAct,se.reopened||0);
         if(!isActive(sid)||Date.now()-ref<autoH*3600000)return;
         var end=last?Math.min(last+GRACE,Date.now()):(se.reopened||se.start);
@@ -3375,7 +3381,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       });
     })).then(function(){autoBusy=false;},function(){autoBusy=false;});
   }
-  setInterval(autoCheck,60000);
+  setInterval(autoCheck,5*60000);
 
   function tickNow(){var w=$('when');if(w&&!whenDirty&&!pastEdit()&&document.activeElement!==w)w.value=localInput(Date.now());}
   setInterval(tickNow,15000);
