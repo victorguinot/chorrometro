@@ -710,11 +710,11 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function subView(){
     if(unP){unP();unP=null;}if(unL){unL();unL=null;}
     if(!db)return;
-    state.people=[];state.logs=[];peopleSig='';
+    state.people=[];state.logs=[];peopleSig='';state.okSid=null;state.okL=false;state.okP=false;
     if(!viewSid||!canSee()){onData();return;}
     var err=function(){say('Se perdió la conexión con la tabla compartida. Recarga la página.');};
-    var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g,auto:x.autoGone===g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,autoGone:x.autoGone||null,col:x.col,away:x.away||[],moves:x.moves||[],gps:x.gps||null};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
-    var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();notifyNew(x);});}firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
+    var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))state.okP=true;var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g,auto:x.autoGone===g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,autoGone:x.autoGone||null,col:x.col,away:x.away||[],moves:x.moves||[],gps:x.gps||null};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
+    var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache)){state.okL=true;state.okSid=lsid;}state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();notifyNew(x);});}firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
   }
   function setView(sid){
     if(sid!==viewSid){viewSid=sid;editing=null;delLog=false;pendingDel=null;sel=null;subView();if(!$('trashBox').hidden)subTrash();if(!$('actBox').hidden)subAct();}
@@ -3348,9 +3348,9 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function showSummaryOf(sid){if(!sess(sid))return;follow=false;setView(sid);setTimeout(function(){openShare();},900);}
   /* foto barata de una liada: si es la que estoy viendo, de memoria (0 lecturas); si no, del resumen lasts/{sid} (1 lectura) */
   function liadaSnap(sid){
-    if(sid===viewSid&&state.people){var last={};state.logs.forEach(function(l){if(l.ts&&(!last[l.pid]||l.ts>last[l.pid]))last[l.pid]=l.ts;});
+    if(sid===viewSid&&state.okSid===sid&&state.okL&&state.okP&&state.people.length){var last={};state.logs.forEach(function(l){if(l.ts&&(!last[l.pid]||l.ts>last[l.pid]))last[l.pid]=l.ts;});
       return Promise.resolve({people:state.people.map(function(p){return {id:p.id,d:{name:p.name,at:p.at,gone:p.gone,away:p.away||[]}};}),last:last});}
-    return db.doc('lasts/'+sid).get().then(function(d){var x=d.exists?d.data():null;if(!x||!x.p)return null;
+    return db.doc('lasts/'+sid).get().then(function(d){var x=d.exists?d.data():null;if(!x||!x.p||!x.l||!Object.keys(x.l).length)return null;
       return {people:Object.keys(x.p).map(function(id){return {id:id,d:x.p[id]};}),last:x.l||{}};}).catch(function(){return null;});}
   var LEAVE_H=4,LEAVE_PAD=30*60000,leaveBusy=false;
   function autoLeave(){
@@ -3372,7 +3372,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var se=sess(sid);if(!se)return null;
       return liadaSnap(sid).then(function(S){if(!S)return null;
         var last=0;Object.keys(S.last).forEach(function(k){if(S.last[k]>last)last=S.last[k];});
-        var lastAct=0;S.people.forEach(function(x){if((x.d.at||0)>lastAct)lastAct=x.d.at;});
+        if(!last)return null;var lastAct=0;S.people.forEach(function(x){if((x.d.at||0)>lastAct)lastAct=x.d.at;});
         var ref=Math.max(last||se.start,lastAct,se.reopened||0);
         if(!isActive(sid)||Date.now()-ref<autoH*3600000)return;
         var end=last?Math.min(last+GRACE,Date.now()):(se.reopened||se.start);
