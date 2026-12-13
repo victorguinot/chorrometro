@@ -2052,7 +2052,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     draw();}
   var fixGoneDone={};
   function fixBadGone(){var se=sess(viewSid);if(!db||!isOwner||!se||!isActive(viewSid)||fixGoneDone[viewSid])return;
-    var bad=state.people.filter(function(p){return p.gone&&Math.abs(p.gone-se.start)<2000&&state.logs.some(function(l){return l.pid===p.id&&l.ts>p.gone+60000;});});
+    /* firma del cierre masivo: mucha gente con exactamente la misma hora de salida */
+    var g={};state.people.forEach(function(p){if(p.gone){var k=Math.round(p.gone/5000);(g[k]=g[k]||[]).push(p);}});
+    var big=null;Object.keys(g).forEach(function(k){if(!big||g[k].length>big.length)big=g[k];});
+    var bad=(big&&big.length>=3&&big.length>=state.people.length*0.6)?big:[];
     if(!bad.length)return;fixGoneDone[viewSid]=1;
     bad.forEach(function(p){p.gone=null;wq(db.doc('people/'+p.id).update({gone:null,autoGone:firebase.firestore.FieldValue.delete()}));});
     say('↩️ '+bad.length+' persona'+(bad.length===1?'':'s')+' vuelve'+(bad.length===1?'':'n')+' a estar en la liada (el cierre automático las sacó por error).');}
