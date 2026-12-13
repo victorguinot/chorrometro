@@ -1029,6 +1029,17 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     };
     undoT=setTimeout(function(){u.hidden=true;},id?8000:3500);
   }
+  /* «+ Otra persona»: sugerencias con la gente que ya existe en la base de datos */
+  function renderWhoKn(){var box=$('whoKn');if(!box)return;if(!known){box.innerHTML='<span class="msg" style="margin:0">Cargando gente…</span>';return;}
+    var q=nrm(whoNewText),inC={};state.people.forEach(function(p){inC[canon(p.name)]=1;});
+    var list=Object.keys(known).filter(function(k){return !inC[k]&&(!q||nrm(known[k].name).indexOf(q)>=0);}).map(function(k){return known[k];})
+      .sort(function(a,b){var ea=q&&nrm(a.name)===q?1:0,eb=q&&nrm(b.name)===q?1:0;return (eb-ea)||(b.n-a.n)||a.name.localeCompare(b.name,'es');});
+    var here=q?state.people.filter(function(p){return nrm(p.name).indexOf(q)>=0;}):[];
+    var max=q?12:16,h=here.map(function(p){return '<button class="s" type="button" data-wsel="'+p.id+'" title="Ya está en la liada">✓ '+esc(p.name)+'</button>';}).join('')+
+      list.slice(0,max).map(function(e){var on=nrm(e.name)===q;return '<button class="s'+(on?' go':'')+'" type="button" data-wk="'+esc(e.name)+'">'+(on?'✓ ':'+ ')+esc(e.name)+(e.n?'<span class="kn">'+e.n+'</span>':'')+'</button>';}).join('');
+    box.innerHTML=h?h+(list.length>max?'<span class="msg" style="margin:0;align-self:center">+'+(list.length-max)+' más: escribe para filtrar</span>':''):(q?'<span class="msg" style="margin:0">Nadie con ese nombre: se añadirá como persona nueva.</span>':'');
+    box.querySelectorAll('[data-wk]').forEach(function(b){b.onclick=function(){whoNewText=b.dataset.wk;$('whoNew').value=whoNewText;renderWhoKn();};});
+    box.querySelectorAll('[data-wsel]').forEach(function(b){b.onclick=function(){sel=b.dataset.wsel;selTouched=true;whoNewText='';renderForm();};});}
   var whoNewText='',myChOpen=false,bulkOpen=false,bulkText='',bulkPlan=null;
   var myChItems=[];
   function loadMyCh(){
@@ -1158,7 +1169,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(sel!=='__new'&&(!sel||!state.people.some(function(x){return x.id===sel;})))sel=state.people[0].id;
     var PE=pastEdit(),PS=PE?sess(viewSid):null;if(PE&&$('when')&&$('when').dataset.sid!==viewSid)whenDirty=false;var kt=($('when')&&whenDirty)?$('when').value:localInput(PE?PS.end:Date.now()),ka=($('amt')&&amtTouched)?parseFloat($('amt').value):(sel&&sel!=='__new'?usualAmt(sel):($('amt')?parseFloat($('amt').value):1));
     var qme=myPerson(),qok=qme&&!PE&&isActive(viewSid)&&(!db||can('log'));
-    el.innerHTML=(PE?'<div class="pastnote">📝 Añadiendo chorros a <b>'+esc(sTitle(PS))+'</b> (terminado)</div>':'')+(qok?'<div class="mycd" id="myCd"></div><div class="msg" style="margin:0 0 6px;font-weight:600">💧 Apuntar mi chorro ahora ('+esc(qme.name)+')</div><div class="quickrow" id="quickRow">'+quickBtns(usualAmt(qme.id))+'</div><div class="msg" style="margin:4px 0 12px;text-align:center">Un toque: a esta hora y en tu sitio. Para otra persona, usa el formulario de abajo.</div>':'')+'<div class="lrow"><label for="who">Persona</label><button class="lnk" id="meBtn" type="button">Soy yo</button>'+'</div><select id="who">'+state.people.map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'<option value="__new"'+(sel==='__new'?' selected':'')+'>+ Otra persona (la añade a la liada)…</option>'+'</select><div class="wholoc" id="whoLoc"></div>'+(sel==='__new'?'<input id="whoNew" list="knownDl" maxlength="40" placeholder="Nombre de la persona" style="margin-top:6px" value="'+esc(whoNewText)+'"><datalist id="knownDl">'+(known?Object.keys(known).map(function(k){return '<option value="'+esc(known[k].name)+'">';}).join(''):'')+'</datalist>':'')+
+    el.innerHTML=(PE?'<div class="pastnote">📝 Añadiendo chorros a <b>'+esc(sTitle(PS))+'</b> (terminado)</div>':'')+(qok?'<div class="mycd" id="myCd"></div><div class="msg" style="margin:0 0 6px;font-weight:600">💧 Apuntar mi chorro ahora ('+esc(qme.name)+')</div><div class="quickrow" id="quickRow">'+quickBtns(usualAmt(qme.id))+'</div><div class="msg" style="margin:4px 0 12px;text-align:center">Un toque: a esta hora y en tu sitio. Para otra persona, usa el formulario de abajo.</div>':'')+'<div class="lrow"><label for="who">Persona</label><button class="lnk" id="meBtn" type="button">Soy yo</button>'+'</div><select id="who">'+state.people.map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'<option value="__new"'+(sel==='__new'?' selected':'')+'>+ Otra persona (la añade a la liada)…</option>'+'</select><div class="wholoc" id="whoLoc"></div>'+(sel==='__new'?'<input id="whoNew" maxlength="40" placeholder="Buscar o escribir un nombre nuevo" autocomplete="off" style="margin-top:6px" value="'+esc(whoNewText)+'"><div class="klist" id="whoKn" style="margin:6px 0 0"></div>':'')+
       '<div class="lrow"><label for="when">Fecha y hora</label>'+(PE?'':'<button class="lnk" id="nowBtn" type="button">Poner ahora</button>')+'</div><input id="when" type="datetime-local" data-sid="'+esc(viewSid||'')+'" value="'+kt+'"'+(PE?' min="'+localInput(PS.start)+'" max="'+localInput(PS.end)+'"':'')+'>'+(PE?'<div class="msg" style="margin-top:4px">Entre '+dmy(PS.start)+' '+hhmm(PS.start)+' y '+dmy(PS.end)+' '+hhmm(PS.end)+'</div>':'')+
       '<label for="amt">Cantidad</label><select id="amt">'+amtOptions(ka)+'</select>'+
       '<button class="p'+(warnKey&&!addBusy?' warnbtn':'')+'" id="addLog"'+(addBusy?' disabled':'')+'>'+(addBusy?'Registrando…':(warnKey?(warnLabel||'⚠ Peligro'):'Registrar chorro'))+'</button><div class="msg" id="logMsg"></div>'+
@@ -1166,7 +1177,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       (db&&myId?'<button class="lnk" id="myChBtn" type="button">'+(myChOpen?'Cerrar mis cambios':'↶ Mis últimos cambios')+'</button>'+(myChOpen?'<div class="bulk" id="myCh"><div class="msg" style="margin:0">Cargando…</div></div>':''):'')+
       '<button class="lnk" id="bulkBtn" type="button">'+(bulkOpen?'Cerrar carga rápida':'⚡ Carga rápida de varios chorros')+'</button>'+
       (bulkOpen&&sel!=='__new'?'<div class="bulk"><div class="msg" style="margin:0">Chorros sin apuntar de <b>'+esc(name(sel))+'</b>. Uno por línea (o separados por comas): cantidad y hora. Para otro día, pon una línea <b>D+1</b>, <b>D+2</b>… (o la fecha, <b>10/11</b>) y los de debajo irán a ese día; también vale en la misma línea: <b>D+2 1 18:00</b>.</div><textarea id="bulkTx" placeholder="0,75 21:30&#10;1 22:15&#10;D+1&#10;0,5 13:40&#10;1 18:00">'+esc(bulkText)+'</textarea><button class="s" id="bulkChk" type="button">Revisar</button><div id="bulkPrev"></div></div>':'');
-    if($('whoNew'))$('whoNew').oninput=function(){whoNewText=this.value;};
+    if($('whoNew')){$('whoNew').oninput=function(){whoNewText=this.value;renderWhoKn();};if(known===null)loadKnown();renderWhoKn();}
     $('who').onchange=function(e){sel=e.target.value;updWhoLoc();if(!amtTouched&&sel&&sel!=='__new'&&$('amt')){var ua=usualAmt(sel);$('amt').innerHTML=amtOptions(ua);}selTouched=true;clearWarn();if(sel==='__new'){if(known===null)loadKnown();renderForm();if($('whoNew'))$('whoNew').focus();return;}if(bulkOpen){bulkPlan=null;renderForm();}};$('amt').onchange=clearWarn;
     updWhoLoc();
     $('meBtn').onclick=function(){myPick=name(sel);scLabel();try{localStorage.setItem('fichajes-me',myPick);}catch(e){}selTouched=false;var pk=myPick;if(db&&myId){db.doc('accounts/'+myId).set({name:pk,at:Date.now()}).then(function(){showUndo('Hecho: tu cuenta queda vinculada a '+pk+'. Saldrás preseleccionado y tus registros aparecerán como '+pk+' en todos tus dispositivos.',null);},function(){showUndo('Guardado solo en este dispositivo: saldrás como '+pk+'.',null);});}else showUndo('Hecho: saldrás como '+pk+' en este dispositivo.',null);};
@@ -1295,7 +1306,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     },function(){knownBusy=false;});
   }
   function knownMatch(n){var k=canon(n);return known&&known[k]?known[k].name:n;}
-  function renderKnown(){
+  function renderKnown(){renderWhoKn();
     var box=$('knownBox');if(!box)return;
     if(!db||!known||!viewSid||!canWrite||(!isActive(viewSid)&&!pastEdit())){box.hidden=true;return;}
     var inC={};state.people.forEach(function(p){inC[canon(p.name)]=1;});
