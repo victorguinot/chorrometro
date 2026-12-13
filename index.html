@@ -2050,7 +2050,13 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if($('afLog'))$('afLog').onclick=function(){if(!gate())return;var ts=cand.filter(function(t,i){return on[i];});if(!ts.length)return;busy();
         back().then(function(){var ch=Promise.resolve();ts.forEach(function(t){ch=ch.then(function(){return opAddLog(p.id,t,last.amt);});});return ch;}).then(function(){close();say('💧 Apuntados '+ts.length+' chorro'+(ts.length===1?'':'s')+' a '+p.name+'.');},function(e){draw();fail(e);});};}
     draw();}
-  function onData(){setTimeout(afCheck,800);clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
+  var fixGoneDone={};
+  function fixBadGone(){var se=sess(viewSid);if(!db||!isOwner||!se||!isActive(viewSid)||fixGoneDone[viewSid])return;
+    var bad=state.people.filter(function(p){return p.gone&&Math.abs(p.gone-se.start)<2000&&state.logs.some(function(l){return l.pid===p.id&&l.ts>p.gone+60000;});});
+    if(!bad.length)return;fixGoneDone[viewSid]=1;
+    bad.forEach(function(p){p.gone=null;wq(db.doc('people/'+p.id).update({gone:null,autoGone:firebase.firestore.FieldValue.delete()}));});
+    say('↩️ '+bad.length+' persona'+(bad.length===1?'':'s')+' vuelve'+(bad.length===1?'':'n')+' a estar en la liada (el cierre automático las sacó por error).');}
+  function onData(){setTimeout(afCheck,800);setTimeout(fixBadGone,1500);clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
     if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();
     freezeSlots();
@@ -3316,6 +3322,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function reopenChill(sid){
     var se=sess(sid);if(!se||!db||isActive(sid))return;if(!isOwner){say('Solo el organizador puede reabrir una liada.');return;}var oldEnd=se.end,now=Date.now();
     db.doc('sessions/'+sid).update({end:null,autoClosed:false,reopened:now}).then(function(){
+      if(sid===viewSid&&state.people.length){return Promise.all(state.people.filter(function(p){return p.gone&&Math.abs(p.gone-oldEnd)<2000;}).map(function(p){return wq(db.doc('people/'+p.id).update({gone:null,autoGone:firebase.firestore.FieldValue.delete()}));}));}
       return db.collection('people').where('sid','==',sid).get().then(function(s){return Promise.all(s.docs.filter(function(d){return d.data().gone&&Math.abs(d.data().gone-oldEnd)<2000;}).map(function(d){return db.doc('people/'+d.id).update({gone:null});}));});
     }).then(function(){logAct({act:'reopen',sid:sid,name:sTitle(se)});follow=true;try{localStorage.setItem('fichajes-view',sid);}catch(e){}say(sTitle(se)+' vuelve a estar en curso.');renderSessionBar();onData();},fail);
   }
