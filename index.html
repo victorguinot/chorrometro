@@ -2489,7 +2489,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(statsKeepY!==null){var ky=statsKeepY;statsKeepY=null;box.style.minHeight='';try{window.scrollTo(0,ky);}catch(e){}}
       box.querySelectorAll('[data-mpc]').forEach(function(b){b.onclick=function(){MPC=b.dataset.mpc;statsKeepY=window.scrollY;renderStats();};});
       box.querySelectorAll('[data-chsum]').forEach(function(r){r.onclick=function(){showSummaryOf(r.dataset.chsum);};});
-    },function(){box.innerHTML='<div class="stats"><div class="empty">No se pudieron cargar las estadísticas.</div></div>';});
+    }).catch(function(e){console.error('stats',e);box.style.minHeight='';box.innerHTML='<div class="stats"><div class="empty">No se pudieron cargar las estadísticas.<br><small style="opacity:.7">'+esc(String(e&&(e.code||e.message)||e).slice(0,200))+'</small><br><button class="s" type="button" id="stRetry" style="margin-top:8px">↻ Reintentar</button></div></div>';if($('stRetry'))$('stRetry').onclick=function(){statsKeepY=null;renderStats();};});
+    setTimeout(function(){var e=box.querySelector('.empty');if(e&&/Calculando/.test(e.textContent))e.innerHTML='Calculando… está tardando más de lo normal (¿conexión lenta?).';},20000);
   }
   var aliasRaw={};
   function saveAliases(m){var o={};for(var k in m)o[k]=m[k];return db?db.doc('aliases/map').set(o):(function(){try{localStorage.setItem('fichajes-alias',JSON.stringify(o));}catch(e){}aliasMap=o;return Promise.resolve();})();}
