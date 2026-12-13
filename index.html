@@ -2056,6 +2056,9 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var g={};state.people.forEach(function(p){if(p.gone){var k=Math.round(p.gone/5000);(g[k]=g[k]||[]).push(p);}});
     var big=null;Object.keys(g).forEach(function(k){if(!big||g[k].length>big.length)big=g[k];});
     var bad=(big&&big.length>=3&&big.length>=state.people.length*0.6)?big:[];
+    /* y quien tiene chorros en las últimas 4 h apuntados DESPUÉS de su «salida» sigue en la liada */
+    var now=Date.now(),lastOf={};state.logs.forEach(function(l){if(l.ts<=now&&(!lastOf[l.pid]||l.ts>lastOf[l.pid]))lastOf[l.pid]=l.ts;});
+    state.people.forEach(function(p){var L=lastOf[p.id];if(p.gone&&L&&now-L<4*3600000&&p.gone<L&&bad.indexOf(p)<0)bad.push(p);});
     if(!bad.length)return;fixGoneDone[viewSid]=1;
     bad.forEach(function(p){p.gone=null;wq(db.doc('people/'+p.id).update({gone:null,autoGone:firebase.firestore.FieldValue.delete()}));});
     say('↩️ '+bad.length+' persona'+(bad.length===1?'':'s')+' vuelve'+(bad.length===1?'':'n')+' a estar en la liada (el cierre automático las sacó por error).');}
