@@ -2367,7 +2367,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   var statsKeepY=null;
   function renderStats(){
     var box=$('statsBox');if(statsKeepY===null)box.innerHTML='<div class="stats"><div class="empty">Calculando…</div></div>';else box.style.minHeight=box.offsetHeight+'px';
-    var load=db?Promise.all([fetchAllLogs(),db.collection('people').limit(1000).get(),db.collection('sessions').orderBy('start','desc').limit(500).get()]).then(function(r){
+    var stPend={chorros:1,personas:1,liadas:1},stT0=Date.now(),stTr=function(k,pr){return pr.then(function(v){delete stPend[k];return v;},function(e){delete stPend[k];e=e||{};e.stWhat=k;throw e;});};window.__stPend=stPend;
+    var load=db?Promise.all([stTr('chorros',fetchAllLogs()),stTr('personas',db.collection('people').limit(1000).get()),stTr('liadas',db.collection('sessions').orderBy('start','desc').limit(500).get())]).then(function(r){
       return {logs:r[0],people:r[1].docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone,sid:x.sid,col:x.col,away:x.away||[],moves:x.moves||[]};}),sess:r[2].docs.filter(function(d){return !d.data().deleted;}).map(function(d){var x=d.data();return {id:d.id,name:x.name,title:x.title||null,loc:x.loc,locs:x.locs||null,rpath:x.rpath||null,start:x.start,end:x.end,cap:x.cap||0};})};
     }).then(visibleOnly):Promise.resolve({logs:state.logs.map(function(l){return {pid:l.pid,ts:l.ts,amt:l.amt,sid:'local'};}),people:state.people.map(function(p){return {id:p.id,name:p.name,at:p.at,gone:p.gone,sid:'local'};}),sess:[{id:'local',name:'Local',start:Math.min.apply(null,state.logs.map(function(l){return l.ts;}).concat([Date.now()])),end:null}]});
     load.then(function(D){
@@ -2489,8 +2490,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(statsKeepY!==null){var ky=statsKeepY;statsKeepY=null;box.style.minHeight='';try{window.scrollTo(0,ky);}catch(e){}}
       box.querySelectorAll('[data-mpc]').forEach(function(b){b.onclick=function(){MPC=b.dataset.mpc;statsKeepY=window.scrollY;renderStats();};});
       box.querySelectorAll('[data-chsum]').forEach(function(r){r.onclick=function(){showSummaryOf(r.dataset.chsum);};});
-    }).catch(function(e){console.error('stats',e);box.style.minHeight='';box.innerHTML='<div class="stats"><div class="empty">No se pudieron cargar las estadísticas.<br><small style="opacity:.7">'+esc(String(e&&(e.code||e.message)||e).slice(0,200))+'</small><br><button class="s" type="button" id="stRetry" style="margin-top:8px">↻ Reintentar</button></div></div>';if($('stRetry'))$('stRetry').onclick=function(){statsKeepY=null;renderStats();};});
-    setTimeout(function(){var e=box.querySelector('.empty');if(e&&/Calculando/.test(e.textContent))e.innerHTML='Calculando… está tardando más de lo normal (¿conexión lenta?).';},20000);
+    }).catch(function(e){console.error('stats',e);box.style.minHeight='';box.innerHTML='<div class="stats"><div class="empty">No se pudieron cargar las estadísticas.<br><small style="opacity:.7">'+esc(((e&&e.stWhat)?e.stWhat+': ':'')+String(e&&(e.code||e.message)||e).slice(0,200))+'</small><br><button class="s" type="button" id="stRetry" style="margin-top:8px">↻ Reintentar</button></div></div>';if($('stRetry'))$('stRetry').onclick=function(){statsKeepY=null;renderStats();};});
+    setTimeout(function(){var e=box.querySelector('.empty');if(e&&/Calculando/.test(e.textContent))e.innerHTML='Calculando… está tardando más de lo normal.<br><small style="opacity:.7">Esperando: '+(Object.keys(window.__stPend||{}).join(', ')||'dibujar')+(navigator.onLine?'':' · sin conexión')+'</small>';},20000);
   }
   var aliasRaw={};
   function saveAliases(m){var o={};for(var k in m)o[k]=m[k];return db?db.doc('aliases/map').set(o):(function(){try{localStorage.setItem('fichajes-alias',JSON.stringify(o));}catch(e){}aliasMap=o;return Promise.resolve();})();}
