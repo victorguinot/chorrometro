@@ -90,6 +90,13 @@
   }
 
   if (!gate.parentNode) show('<p>Cargando…</p>');
+  /* si se queda en «Cargando…» (normalmente otra pestaña o la app instalada con una versión anterior bloquea la base de datos local) */
+  setTimeout(function () {
+    if (!gate.parentNode || !/Cargando…/.test(gate.textContent || '')) return;
+    show('<p>Está tardando más de la cuenta.<br>Suele pasar si tienes el Chorrómetro abierto en <b>otra pestaña o en la app instalada</b> con una versión anterior. Ciérralas y recarga.</p><button id="gRl">🔄 Recargar</button><button class="s" id="gFix">🧹 Limpiar datos locales y recargar</button>');
+    document.getElementById('gRl').onclick = function () { location.reload(); };
+    document.getElementById('gFix').onclick = function () { this.disabled = true; this.textContent = 'Limpiando…'; var done = function () { location.reload(); }; try { fs.terminate().then(function () { return fs.clearPersistence(); }).then(done, done); } catch (e) { done(); } setTimeout(done, 6000); };
+  }, 12000);
 
   auth.onAuthStateChanged(function (u) {
     if (unMem) { unMem(); unMem = null; }
