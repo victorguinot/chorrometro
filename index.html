@@ -483,7 +483,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 <h3>📄 Mis chorros</h3><div class="msg">Todos tus chorros de todas las liadas en CSV (ubicación;fecha;hora;cantidad;temperatura).</div><div class="cfgRow"><button class="s" id="csvMine" type="button">📄 Descargar mis chorros (CSV)</button></div>
 <h3>🔔 Notificaciones en el móvil</h3><div id="pushBox"></div>
 <h3>📱 Widget del iPhone</h3><div id="wgBox"></div><h3>⚡ Atajo «Chorrito»</h3><div id="atBox"></div>
-<div class="ownOnly"><h3>👥 Gente</h3><div class="msg">Todas las personas de las liadas y las cuentas que han entrado, en una sola tabla. Acepta solicitudes, cambia roles, vincula cada cuenta a su persona y corrige o une nombres (✎). Solo lo ves tú.</div><div id="gentBox"></div><div id="memInline" hidden></div>
+<div class="ownOnly"><h3>📍 Sitio de los chorros</h3><div class="msg">Cada chorro debe llevar el sitio donde estaba esa persona a esa hora. El servidor ya lo corrige solo cuando alguien cambia de sitio; esto revisa todos los chorros antiguos.</div><div id="locFixBox"><button class="s" id="locFixBtn" type="button">🔍 Revisar todos los chorros</button></div></div><div class="ownOnly"><h3>👥 Gente</h3><div class="msg">Todas las personas de las liadas y las cuentas que han entrado, en una sola tabla. Acepta solicitudes, cambia roles, vincula cada cuenta a su persona y corrige o une nombres (✎). Solo lo ves tú.</div><div id="gentBox"></div><div id="memInline" hidden></div>
 <h3>🛡️ Permisos</h3><div class="msg">Qué pestañas ven y qué pueden hacer los colaboradores y los de solo lectura. Tú siempre lo ves y lo puedes todo.</div><div id="permBox"></div>
 
 <h3>💾 Datos</h3><div class="msg">Descarga una copia con todas las liadas, personas y chorros. Además se guarda una copia automática cada noche a las 4:00 (consola de Firebase → Storage → <code>backups/</code>, se guardan 45 días).</div><div class="cfgRow" id="cfgData"></div><div id="cfgImp"></div>
@@ -582,7 +582,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   function kindWord(loc,n){var w=kindOf(loc);return n===1?w:w+'s';}
   var PLC=['#3b82f6','#f59e0b','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6','#84cc16','#f97316','#0ea5e9','#a855f7','#eab308','#22c55e','#e11d48','#6366f1','#78716c','#06b6d4','#d946ef','#65a30d','#b45309'];
   function pById(id){for(var i=0;i<state.people.length;i++)if(state.people[i].id===id)return state.people[i];return null;}
-  function plocAt(p,se,ts){var m=null;((p&&p.moves)||[]).forEach(function(x){if(x.at<=ts+60000)m=x;});return (m&&m.loc)||locAtTs(se,ts);}
+  function plocAt(p,se,ts){var m=null;((p&&p.moves)||[]).forEach(function(x){if(x&&x.at<=ts+60000&&(!m||x.at>=m.at))m=x;});return (m&&m.loc)||locAtTs(se,ts);}
   function pLast(p){var mv=(p&&p.moves)||[];return mv.length?mv[mv.length-1]:null;}
   function isSplit(p,se){var m=pLast(p);return !!(m&&m.loc&&nrm(m.loc)!==nrm(curLoc(se)));}
   function presentAt(p,se,ts){return (p.at||se.start)<=ts+60000&&!(p.gone&&p.gone<=ts)&&!(p.away||[]).some(function(a){return a.f<=ts&&(!a.t||a.t>ts);});}
@@ -2819,7 +2819,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       case 'start':return w+' inició la liada'+(a.name?' <b>'+esc(a.name)+'</b>':'');
       case 'end':return w+' finalizó la liada';
       case 'locren':return w+' renombró la ubicación: '+esc(a.from||'?')+' → <b>'+esc(a.loc||'')+'</b>';
-      case 'bulk':return w+' cargó de golpe <b>'+(a.n||0)+' chorros</b> ('+fmt(a.amt||0)+' ml) a <b>'+esc(a.pname||'?')+'</b>';
+      case 'locfix':return w+' corrigió el sitio de <b>'+(a.n||0)+' chorros</b> para que coincida con donde estaba cada uno';case 'bulk':return w+' cargó de golpe <b>'+(a.n||0)+' chorros</b> ('+fmt(a.amt||0)+' ml) a <b>'+esc(a.pname||'?')+'</b>';
       case 'route':return w+(a.loc?' editó el nombre y recorrido: <b>'+esc(a.name||'')+'</b> ('+esc(a.loc)+')':' cambió el nombre de la liada a <b>'+esc(a.name||'')+'</b>');
       case 'merge':return w+' fusionó a '+esc(a.from||'?')+' con <b>'+esc(a.pname||'')+'</b> ('+(a.n||0)+' chorros)';
       case 'pren':return w+' corrigió un nombre: '+esc(a.from||'?')+' → <b>'+esc(a.pname||'')+'</b>'+(a.all?' (en todas las liadas)':'');
@@ -3150,7 +3150,18 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
 
   /* ajustes: herramientas generales de la app (no de la liada) */
   (function(){[['cfgShare','qrBtn'],['cfgShare','qrBox'],['cfgData','bkBtn'],['cfgView','asUserBtn']].forEach(function(x){var a=$(x[0]),b=$(x[1]);if(a&&b)a.appendChild(b);});})();
-  function renderCfg(){var own=realOwner&&isOwner;renderPush();renderWidget();renderAtajo();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderGente();}}
+  function renderCfg(){var own=realOwner&&isOwner;renderPush();renderWidget();renderAtajo();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderGente();if($('locFixBtn'))$('locFixBtn').onclick=locFixScan;}}
+  /* revisa y corrige el sitio de todos los chorros (solo el organizador) */
+  function locFixScan(){var box=$('locFixBox');box.innerHTML='<div class="msg">Revisando…</div>';
+    loadAll0().then(function(D){var S={},P={};D.sess.forEach(function(x){S[x.id]=x;});D.people.forEach(function(x){P[x.id]=x;});
+      var bad=D.logs.filter(function(l){var p=P[l.pid],se=S[l.sid];return p&&se&&l.ts&&(l.loc||null)!==(plocAt(p,se,l.ts)||null);}).map(function(l){return {l:l,want:plocAt(P[l.pid],S[l.sid],l.ts)||null,se:S[l.sid],p:P[l.pid]};});
+      if(!bad.length){box.innerHTML='<div class="msg">✅ Los '+D.logs.length+' chorros tienen bien el sitio.</div>';return;}
+      var bySe={};bad.forEach(function(x){(bySe[x.se.id]=bySe[x.se.id]||{se:x.se,n:0}).n++;});
+      box.innerHTML='<div class="msg">⚠️ <b>'+bad.length+'</b> de '+D.logs.length+' chorros tienen un sitio que no coincide con donde estaba la persona:</div><ul class="msg" style="margin:4px 0 8px;padding-left:18px">'+Object.keys(bySe).map(function(k){return bySe[k];}).sort(function(a,b){return b.se.start-a.se.start;}).map(function(o){return '<li>'+esc(sTitle(o.se))+' ('+dmy(o.se.start)+'): '+o.n+'</li>';}).join('')+'</ul>'+
+        '<div class="msg" style="margin:0 0 8px">Ejemplos: '+bad.slice(0,4).map(function(x){return esc(x.p.name)+' '+hhmm(x.l.ts)+' «'+esc(x.l.loc||'—')+'» → «'+esc(x.want||'—')+'»';}).join(' · ')+'</div><button class="p" id="locFixGo" type="button" style="width:auto">Corregir los '+bad.length+'</button>';
+      $('locFixGo').onclick=function(){var b=this;b.disabled=true;b.textContent='Corrigiendo…';var ch=[];for(var i=0;i<bad.length;i+=400)ch.push(bad.slice(i,i+400));
+        ch.reduce(function(pr,c){return pr.then(function(){var bt=db.batch();c.forEach(function(x){bt.update(db.doc('logs/'+x.l.id),{loc:x.want});});return bt.commit();});},Promise.resolve()).then(function(){HIST=null;box.innerHTML='<div class="msg">✅ Corregidos '+bad.length+' chorros.</div>';logAct({act:'locfix',n:bad.length});},function(e){b.disabled=false;b.textContent='Reintentar';fail(e);});};
+    },function(e){box.innerHTML='<div class="msg">No se pudo revisar: '+esc(e&&e.message||String(e))+'</div>';});}
   var PNL=null,pnEd=null,pnQ='';
   function renderPnBox(force){var box=$('pnBox');if(!box||!db)return;if(!PNL||force){box.innerHTML='<div class="empty">Cargando…</div>';db.collection('people').limit(2000).get().then(function(sn){var m={};sn.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,sids:{},n:0,last:0});if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}if((x.at||0)>e.last){e.last=x.at||0;e.name=x.name;}});PNL=Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return a.name.localeCompare(b.name,'es');});renderPnBox();},function(e){box.innerHTML='<div class="empty">No se pudo cargar: '+esc(e.message||e)+'</div>';});return;}
     var q=canon(pnQ||''),L=PNL.filter(function(x){return !q||canon(x.name).indexOf(q)>=0;});

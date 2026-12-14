@@ -214,6 +214,8 @@ exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: RE
   if (b && b.sid && (!a || a.sid !== b.sid)) await db.doc('lasts/' + b.sid).update({ ['p.' + id]: FieldValue.delete() }).catch(() => {});
   // 🤖 salida automática recién marcada → aviso a esa persona
   if (a && a.gone && a.autoGone === a.gone && !(b && b.autoGone === a.autoGone)) { try { await avisoAutoFin(id, a); } catch (e) { console.log('autofin', e.message); } }
+  // 📍 si cambian sus movimientos, se recolocan sus chorros
+  if (a && a.sid && b && JSON.stringify(a.moves || []) !== JSON.stringify(b.moves || [])) { try { await fixLocs(a.sid, id); } catch (e) { console.log('sitios', e.message); } }
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
   if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);
 });
@@ -245,11 +247,30 @@ async function avisoApuntado(l) {
     await send(uid, P.tokens, { title: '💧 Te han apuntado ' + amt + ' ml', body: who + ' lo apuntó a las ' + hh + (l.loc ? ' · ' + l.loc : '') + '. Si no es tuyo, ábrelo y bórralo.', tag: 'apuntado-' + l.pid, url: URL });
   }
 }
+/* 📍 Cada chorro lleva como sitio el sitio donde estaba esa persona a esa hora (sus movimientos o, si no, el de la liada).
+   Misma regla que plocAt() en la app. */
+function tlOf(S) { if (S.locs && S.locs.length) return S.locs.slice().sort((a, b) => a.at - b.at); const l = S.loc || (/^Chill de /.test(S.name || '') ? S.name.slice(9) : ''); return l ? [{ loc: l, at: S.start }] : []; }
+function locAt(p, S, ts) {
+  let m = null; (p.moves || []).forEach((x) => { if (x && x.at <= ts + 60000 && (!m || x.at >= m.at)) m = x; }); if (m && m.loc) return m.loc;
+  const tl = tlOf(S); let l = null; tl.forEach((x) => { if (x.at <= ts + 60000) l = x.loc; }); return l || (tl[0] && tl[0].loc) || S.loc || null;
+}
+async function fixLocs(sid, pid) {
+  const sd = await db.doc('sessions/' + sid).get(); if (!sd.exists) return 0; const S = sd.data();
+  let q = db.collection('logs').where('sid', '==', sid); if (pid) q = q.where('pid', '==', pid);
+  const [ls, ps] = await Promise.all([q.get(), pid ? db.doc('people/' + pid).get().then((d) => (d.exists ? [{ id: d.id, d: d.data() }] : [])) : db.collection('people').where('sid', '==', sid).get().then((x) => x.docs.map((d) => ({ id: d.id, d: d.data() })))]);
+  const P = {}; ps.forEach((x) => { P[x.id] = x.d; });
+  const ch = ls.docs.filter((d) => { const l = d.data(), p = P[l.pid]; return p && l.ts && (l.loc || null) !== locAt(p, S, l.ts); });
+  for (let i = 0; i < ch.length; i += 400) { const bt = db.batch(); ch.slice(i, i + 400).forEach((d) => { const l = d.data(); bt.update(d.ref, { loc: locAt(P[l.pid], S, l.ts) }); }); await bt.commit(); }
+  if (ch.length) console.log('sitios corregidos', sid, pid || '*', ch.length);
+  return ch.length;
+}
 exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION }, async (ev) => {
   const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   const pairs = new Set(); [b, a].forEach((x) => { if (x && x.sid && x.pid) pairs.add(x.sid + '|' + x.pid); });
   // marca qué liadas han cambiado para que la app solo relea esas (estadísticas con memoria)
   { const rv = {}; [b, a].forEach((x) => { if (x && x.sid) rv[x.sid] = Date.now(); }); if (Object.keys(rv).length) { for (let t = 0; t < 3; t++) { try { await db.doc('meta/logrev').set(rv, { merge: true }); break; } catch (e) { if (t === 2) console.log('logrev', e.message); else await new Promise((r) => setTimeout(r, 300 * (t + 1))); } } } }
+  // 📍 el sitio del chorro tiene que ser el sitio donde estaba la persona a esa hora
+  if (a && a.sid && a.pid && a.ts) { try { const [pd, sd] = await Promise.all([db.doc('people/' + a.pid).get(), db.doc('sessions/' + a.sid).get()]); if (pd.exists && sd.exists) { const want = locAt(pd.data(), sd.data(), a.ts); if ((a.loc || null) !== want) await db.doc('logs/' + ev.params.id).update({ loc: want }); } } catch (e) { console.log('sitio', e.message); } }
   if (a && b && a.sid === b.sid && a.pid === b.pid && a.ts === b.ts) return;
   // aviso a la persona cuando otro le apunta un chorro
   if (a && !b && a.pid && !a.imp && !a.bulk) { try { await avisoApuntado(a); } catch (e) { console.log('apuntado', e.message); } }
@@ -262,6 +283,8 @@ exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION
 });
 exports.accesoLiadas = onDocumentWritten({ document: 'sessions/{id}', region: REGION }, async (ev) => {
   const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
+  // 📍 si cambian los sitios de la liada, se recolocan todos sus chorros
+  if (a && b && (JSON.stringify(a.locs || []) !== JSON.stringify(b.locs || []) || (a.loc || '') !== (b.loc || ''))) { try { await fixLocs(ev.params.id); } catch (e) { console.log('sitios', e.message); } }
   if (a && b && (a.end || null) === (b.end || null) && (a.deleted || null) === (b.deleted || null)) return; // cambios de nombre o sitio no afectan al acceso
   await recomputeAccess(false);
 });
