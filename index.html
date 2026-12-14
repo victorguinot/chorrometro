@@ -84,6 +84,7 @@ button.w{color:var(--warn);border-color:var(--warn)}
 .klist{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.klist button{border-radius:99px;padding:5px 12px}.klist .kn{font-size:.8em;opacity:.6;margin-left:4px}
 .nbox{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:25;width:200px;background:var(--surf);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:10px 12px;cursor:pointer;user-select:none}
 .nbox .nb-t{font-size:12px;font-weight:600;color:var(--mut);display:flex;justify-content:space-between}
+.nbox .nb-ronda{display:block;width:100%;margin:9px 0 0;padding:7px 8px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-family:inherit;font-weight:600;font-size:13px;text-align:left;cursor:pointer}.nbox .nb-ronda span{display:block;font-weight:400;font-size:11.5px;opacity:.9;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nbox .nb-r{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:14px}
 .nbox .nb-r b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nbox .nb-w{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -893,7 +894,22 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     list.sort(function(a,b){return a.due-b.due;});
     box.hidden=false;box.classList.toggle('min',nbMin);
     box.innerHTML='<div class="nb-t"><span>⏱ Próximos chorros</span><span>'+(nbMin?'▾':'▴')+'</span></div>'+list.slice(0,3).map(function(x){var r=x.due-now;
-      return '<div class="nb-r"><i class="dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+hostMark(x.p.name)+'</b><span class="nb-w'+(r<=0?' nb-late':'')+'">'+(r<=0?'¡ya! +'+dur(-r):'en '+dur(r+59999))+'</span></div>';}).join('');
+      return '<div class="nb-r"><i class="dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+hostMark(x.p.name)+'</b><span class="nb-w'+(r<=0?' nb-late':'')+'">'+(r<=0?'¡ya! +'+dur(-r):'en '+dur(r+59999))+'</span></div>';}).join('')+rondaHtml(list,se,now);
+    var rb=$('nbRonda');if(rb)rb.onclick=function(ev){ev.stopPropagation();openRonda(rb.dataset.ids.split(','));};
+  }
+  /* Ronda propuesta: si a 2 o más de tu sitio les toca ya o en los próximos 10 min, propone apuntarlos juntos */
+  var RONDA_W=10*60000;
+  function rondaList(list,se,now){return list.filter(function(x){return x.due<=now+RONDA_W&&presentAt(x.p,se,now);});}
+  function rondaHtml(list,se,now){
+    if(!isActive(viewSid)||(db&&!can('log')))return '';
+    var R=rondaList(list,se,now);if(R.length<2)return '';
+    var nm=R.map(function(x){return x.p.name;}),txt=nm.length>3?nm.slice(0,3).join(', ')+' y '+(nm.length-3)+' más':nm.slice(0,-1).join(', ')+' y '+nm[nm.length-1];
+    return '<button class="nb-ronda" id="nbRonda" type="button" data-ids="'+R.map(function(x){return x.p.id;}).join(',')+'">🫗 Ronda para '+R.length+'<span>'+esc(txt)+'</span></button>';
+  }
+  function openRonda(ids){
+    if(curTab!=='chill')setTab('chill');
+    multiOpen=true;MS={};MT=null;ids.forEach(function(id){MS[id]={on:true,amt:usualAmt(id)};});
+    renderForm();var mb=$('multiBox');if(mb)setTimeout(function(){mb.scrollIntoView({block:'center',behavior:'smooth'});},50);
   }
   $('nextBox').onclick=function(){nbMin=!nbMin;try{localStorage.setItem('fichajes-nbmin',nbMin?'1':'0');}catch(e){}renderNext();};
   setInterval(renderNext,15000);
