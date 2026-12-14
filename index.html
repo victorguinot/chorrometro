@@ -3211,11 +3211,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         '<label class="npr"><input type="checkbox" id="puMucho"'+(pp.mucho!==false?' checked':'')+'> 😬 Llevas mucho sin tomar: a los'+sel('puMuchoM',pp.muchoMin||120)+'</label>'+
         '<label class="npr"><input type="checkbox" id="puApu"'+(pp.apuntado!==false?' checked':'')+'> 💧 Cuando otro te apunta un chorro (cuánto, quién y a qué hora)</label>'+
         '<label class="npr"><input type="checkbox" id="puRes"'+(pp.resumen!==false?' checked':'')+'> 🏁 Resumen con tus números al terminar cada liada</label>'+
+        '<label class="npr"><input type="checkbox" id="puMan"'+(pp.manana!==false?' checked':'')+'> ☀️ Resumen de la mañana: a las 11:00 del día siguiente, con la imagen lista para mandar al grupo</label>'+
         '<div class="cfgRow">'+(on?'<span class="msg" style="margin:0">✅ Activadas en este móvil</span><button class="s" id="puTest" type="button">📨 Enviar prueba</button><button class="s" id="puOff" type="button">🔕 Desactivar</button>':'<button class="p" id="puOn" type="button" style="width:auto">🔔 Activar en este móvil</button>')+'</div><div class="msg" id="puMsg"></div>';
       box.innerHTML=h;
-      var prefs=function(){return {toca:$('puToca').checked,min:+$('puTocaM').value,mucho:$('puMucho').checked,muchoMin:+$('puMuchoM').value,resumen:$('puRes').checked,apuntado:$('puApu').checked,person:myAcct||''};};
+      var prefs=function(){return {toca:$('puToca').checked,min:+$('puTocaM').value,mucho:$('puMucho').checked,muchoMin:+$('puMuchoM').value,resumen:$('puRes').checked,manana:$('puMan').checked,apuntado:$('puApu').checked,person:myAcct||''};};
       var msg=function(t){$('puMsg').textContent=t;};
-      ['puToca','puTocaM','puMucho','puMuchoM','puApu','puRes'].forEach(function(id){$(id).onchange=function(){pushPrefs=Object.assign(pushPrefs||{},prefs());if(P.hasThisDevice())P.save(prefs()).then(function(){msg('Guardado.');},function(e){msg('No se pudo guardar: '+(e.message||e));});};});
+      ['puToca','puTocaM','puMucho','puMuchoM','puApu','puRes','puMan'].forEach(function(id){$(id).onchange=function(){pushPrefs=Object.assign(pushPrefs||{},prefs());if(P.hasThisDevice())P.save(prefs()).then(function(){msg('Guardado.');},function(e){msg('No se pudo guardar: '+(e.message||e));});};});
       if($('puOn'))$('puOn').onclick=function(){var b=this;b.disabled=true;msg('Pidiendo permiso…');P.enable(prefs()).then(function(){I=P.info();pushPrefs=Object.assign(pushPrefs||{},prefs());draw();msg('¡Listo! Pulsa «Enviar prueba» para comprobarlo.');},function(e){b.disabled=false;msg(e.message||String(e));});};
       if($('puTest'))$('puTest').onclick=function(){msg('Enviando…');P.test().then(function(){msg('Enviada. Debería llegarte en unos segundos (si la app está abierta, puede que no la veas hasta salir).');},function(e){msg(e.message||String(e));});};
       if($('puOff'))$('puOff').onclick=function(){P.disable().then(function(){draw();msg('Desactivadas en este móvil.');},function(e){msg(e.message||String(e));});};
@@ -3663,7 +3664,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   /* cierre automatico */
   var autoH=0,autoBusy=false;
   var prevActs=null,endLocal=null;
-  function showSummaryOf(sid){if(!sess(sid))return;follow=false;setView(sid);setTimeout(function(){openShare();},900);}
+  function showSummaryOf(sid){if(!sess(sid))return;follow=false;setView(sid);var t0=Date.now();(function w(){if(viewSid!==sid)return;var ok=(state.okSid===sid&&state.okL&&state.okP)||(state.logs.length&&state.logs[0].sid===sid);if(ok||Date.now()-t0>10000)setTimeout(openShare,ok?300:0);else setTimeout(w,300);})();}
   /* foto barata de una liada: si es la que estoy viendo, de memoria (0 lecturas); si no, del resumen lasts/{sid} (1 lectura) */
   function liadaSnap(sid){
     if(sid===viewSid&&state.okSid===sid&&state.okL&&state.okP&&state.people.length){var last={};state.logs.forEach(function(l){if(l.ts&&(!last[l.pid]||l.ts>last[l.pid]))last[l.pid]=l.ts;});

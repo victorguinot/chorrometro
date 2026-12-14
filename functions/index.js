@@ -131,6 +131,36 @@ exports.resumen = onDocumentUpdated({ document: 'sessions/{sid}', region: REGION
   }
 });
 
+/* ☀️ Resumen de la mañana (11:00): de cada liada terminada desde ayer, aviso a cada participante con el ranking;
+   al tocarlo se abre la imagen del resumen lista para compartir en el grupo */
+exports.manana = onSchedule({ schedule: '0 11 * * *', region: REGION, timeZone: 'Europe/Madrid', retryCount: 1 }, async () => {
+  const now = Date.now();
+  const ses = await db.collection('sessions').where('end', '>=', now - 30 * 3600000).get();
+  const todo = ses.docs.filter((d) => { const x = d.data(); return x.end && x.end <= now - 20 * 60000 && !x.deleted && !x.manana; });
+  if (!todo.length) return;
+  const [pushSnap, accSnap, alSnap] = await Promise.all([db.collection('push').get(), db.collection('accounts').get(), db.doc('aliases/map').get()]);
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
+  const acc = {}; accSnap.docs.forEach((d) => { if (d.data().name) acc[d.id] = d.data().name; });
+  const f = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+  for (const sd of todo) {
+    const sid = sd.id, S = sd.data();
+    await db.doc('sessions/' + sid).update({ manana: now });
+    const [pSnap, lSnap] = await Promise.all([db.collection('people').where('sid', '==', sid).get(), db.collection('logs').where('sid', '==', sid).get()]);
+    const people = pSnap.docs.map((d) => ({ id: d.id, ...d.data() })), logs = lSnap.docs.map((d) => d.data());
+    if (!logs.length) continue;
+    const by = {}; let tot = 0; logs.forEach((l) => { const p = people.find((q) => q.id === l.pid); if (!p || !p.name) return; const k = canon(p.name); by[k] = by[k] || { name: p.name, ml: 0, n: 0 }; by[k].ml += l.amt || 0; by[k].n++; tot += l.amt || 0; });
+    const rk = Object.keys(by).map((k) => ({ k, ...by[k] })).sort((a, b) => b.ml - a.ml || b.n - a.n);
+    const med = ['🥇', '🥈', '🥉'], podio = rk.slice(0, 3).map((x, i) => med[i] + ' ' + x.name + ' ' + f(x.ml)).join(' · ');
+    const title = S.title || S.name || 'La liada', ayer = (now - S.end) < 18 * 3600000 ? 'anoche' : 'ayer';
+    for (const d of pushSnap.docs) {
+      const x = d.data(); if (!(x.tokens || []).length || x.manana === false || !acc[d.id]) continue;
+      const k = canon(acc[d.id]), pos = rk.findIndex((r) => r.k === k); if (pos < 0 && !people.some((p) => p.name && canon(p.name) === k)) continue;
+      const yo = pos >= 0 ? ' Tú: ' + f(rk[pos].ml) + ' ml (' + (pos + 1) + 'º de ' + rk.length + ').' : '';
+      await send(d.id, x.tokens, { title: '☀️ Resumen de ' + ayer + ' · ' + title, body: f(tot) + ' ml entre ' + rk.length + '. ' + podio + '.' + yo + ' Toca para ver la imagen y mandarla al grupo.', tag: 'manana-' + sid, url: URL + '?resumen=' + sid });
+    }
+  }
+});
+
 /* Copia de seguridad automática cada noche (04:00) en Firebase Storage: backups/chorrometro-AAAA-MM-DD.json. Se guardan 45 días.
    Después vuelca los chorros a la pestaña Liadas_chorros del Google Sheet G Safe (liadas.js). */
 exports.copia = onSchedule({ schedule: '0 4 * * *', region: REGION, timeZone: 'Europe/Madrid', retryCount: 1, memory: '512MiB' }, async () => {
