@@ -62,13 +62,19 @@ service cloud.firestore {
       allow update: if isOwner() || (canWrite() && sessOpen(resource.data.sid) && sessOpen(request.resource.data.sid));
       allow delete: if isOwner() || (canWrite() && sessOpen(resource.data.sid));
     }
+    // Actividad: se añade solo en liadas que uno puede ver; no se reescribe (salvo marcar «deshecho») ni se borra
     match /activity/{id} {
       allow read: if canSeeSid(resource.data.sid);
-      allow write: if canWrite();
+      allow create: if isOwner() || (canWrite() && request.resource.data.sid is string && canSeeSid(request.resource.data.sid));
+      allow update: if isOwner() || (canWrite() && canSeeSid(resource.data.sid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['undone']));
+      allow delete: if isOwner();
     }
+    // Eliminados: solo en liadas visibles y abiertas (las terminadas, solo el organizador)
     match /trash/{id} {
       allow read: if canSeeSid(resource.data.sid);
-      allow write: if canWrite();
+      allow create: if isOwner() || (canWrite() && canSeeSid(request.resource.data.sid) && sessOpen(request.resource.data.sid));
+      allow update: if isOwner();
+      allow delete: if isOwner() || (canWrite() && canSeeSid(resource.data.sid) && sessOpen(resource.data.sid));
     }
     // Liadas: solo el organizador cambia el nombre, el horario, la finaliza o la borra
     match /sessions/{id} {
