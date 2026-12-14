@@ -575,9 +575,9 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     if(cur&&isHostOf(cur,k))return ' <span class="host" title="Anfitrión: la liada está en su casa">🏠</span>';
     if(tl.some(function(x){return isHostOf(x.loc,k);}))return ' <span class="host was" title="Fue anfitrión en esta liada">🏠</span>';
     if(!tl.length&&se.loc&&isHostOf(se.loc,k))return ' <span class="host" title="Anfitrión">🏠</span>';return '';}
-  function sTitle(se){if(!se)return 'Liada';if(se.title)return se.title;var st=mainPath(se),n=sidePlaces(se).length;if(!st.length)return se.name||'Liada';
+  function sTitle(se){if(!se)return 'Liada';if(se.title&&!(/^Chill de /.test(se.title)&&kindOf(se.title.slice(9))!=='chill'))return se.title;var st=mainPath(se),n=sidePlaces(se).length;if(!st.length)return se.name||'Liada';
     var auto1=function(l){var k=kindOf(l);return k==='fiesta'?'Fiesta en '+l:(k==='viaje'?'Viaje en '+l:(k==='visita'?'Liada en '+l:'Chill de '+l));},b=(se.name&&!/^Chill de /.test(se.name))?se.name:auto1(st[0]);var sp=st.slice(1).concat(sidePlaces(se)),kc={};sp.forEach(function(l){var w=kindOf(l);kc[w]=(kc[w]||0)+1;});return b+Object.keys(kc).map(function(w){return ' · +'+kc[w]+' '+(kc[w]===1?w:w+'s');}).join('');}
-  function kindOf(loc){var m=(typeof placesMeta!=='undefined'&&loc&&placesMeta[plKey(loc)])||null;if(m&&m.type==='disco')return 'fiesta';if(m&&m.type==='transp')return 'viaje';if(m&&m.type==='aloj')return 'chill';return isHouse(loc)?'chill':'visita';}
+  function kindOf(loc){var m=(typeof placesMeta!=='undefined'&&loc&&placesMeta[plKey(loc)])||null;if(m&&m.type==='disco')return 'fiesta';if(m&&m.type==='transp')return 'viaje';if(m&&m.type==='aloj')return 'visita';return isHouse(loc)?'chill':'visita';}
   function sumTitle(se){if(!se)return 'Resumen';var k=kindOf(mainPath(se)[0]);return {chill:'Resumen del chill',fiesta:'Resumen de la fiesta',viaje:'Resumen del viaje',visita:'Resumen de la visita'}[k]||'Resumen de la liada';}
   function kindWord(loc,n){var w=kindOf(loc);return n===1?w:w+'s';}
   var PLC=['#3b82f6','#f59e0b','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6','#84cc16','#f97316','#0ea5e9','#a855f7','#eab308','#22c55e','#e11d48','#6366f1','#78716c','#06b6d4','#d946ef','#65a30d','#b45309'];

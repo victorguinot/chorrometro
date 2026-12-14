@@ -122,7 +122,7 @@ exports.resumen = onDocumentUpdated({ document: 'sessions/{sid}', region: REGION
   const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
   const acc = {}; accSnap.docs.forEach((d) => { if (d.data().name) acc[d.id] = d.data().name; });
   const people = pSnap.docs.map((d) => ({ id: d.id, ...d.data() })), logs = lSnap.docs.map((d) => d.data());
-  const title = a.title || a.name || 'La liada';
+  const title = await liadaTitle(a);
   let totMl = 0; logs.forEach((l) => { totMl += l.amt || 0; });
   for (const d of pushSnap.docs) {
     const x = d.data(); if (!(x.tokens || []).length || x.resumen === false || !acc[d.id]) continue;
@@ -154,7 +154,7 @@ exports.manana = onSchedule({ schedule: '0 11 * * *', region: REGION, timeZone: 
     const by = {}; let tot = 0; logs.forEach((l) => { const p = people.find((q) => q.id === l.pid); if (!p || !p.name) return; const k = canon(p.name); by[k] = by[k] || { name: p.name, ml: 0, n: 0 }; by[k].ml += l.amt || 0; by[k].n++; tot += l.amt || 0; });
     const rk = Object.keys(by).map((k) => ({ k, ...by[k] })).sort((a, b) => b.ml - a.ml || b.n - a.n);
     const med = ['🥇', '🥈', '🥉'], podio = rk.slice(0, 3).map((x, i) => med[i] + ' ' + x.name + ' ' + f(x.ml)).join(' · ');
-    const title = S.title || S.name || 'La liada', ayer = (now - S.end) < 18 * 3600000 ? 'anoche' : 'ayer';
+    const title = await liadaTitle(S), ayer = (now - S.end) < 18 * 3600000 ? 'anoche' : 'ayer';
     for (const d of pushSnap.docs) {
       const x = d.data(); if (!(x.tokens || []).length || x.manana === false || !acc[d.id]) continue;
       const k = canon(acc[d.id]), pos = rk.findIndex((r) => r.k === k); if (pos < 0 && !people.some((p) => p.name && canon(p.name) === k)) continue;
@@ -254,6 +254,19 @@ function locAt(p, S, ts) {
   let m = null; (p.moves || []).forEach((x) => { if (x && x.at <= ts + 60000 && (!m || x.at >= m.at)) m = x; }); if (m && m.loc) return m.loc;
   const tl = tlOf(S); let l = null; tl.forEach((x) => { if (x.at <= ts + 60000) l = x.loc; }); return l || (tl[0] && tl[0].loc) || S.loc || null;
 }
+/* Título de una liada con la misma regla que la app: «Chill de X» solo si X es una casa;
+   discoteca → «Fiesta en X», transporte → «Viaje en X», el resto → «Liada en X» */
+const plKey = (n) => nrm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'x';
+async function liadaTitle(S) {
+  if (S.title && !/^Chill de /.test(S.title)) return S.title;
+  const tl = tlOf(S), l = (tl[0] && tl[0].loc) || ''; if (!l) return S.name || 'La liada';
+  try {
+    const pd = await db.doc('places/' + plKey(l)).get(), m = pd.exists ? pd.data() : {};
+    let k = m.type === 'disco' ? 'fiesta' : m.type === 'transp' ? 'viaje' : (m.type === 'casa' || (m.owners && m.owners.length)) ? 'chill' : m.type ? 'visita' : null;
+    if (!k) { const acc = await db.collection('accounts').get(); k = acc.docs.some((d) => d.data().name && nrm(d.data().name) === nrm(l)) ? 'chill' : 'visita'; }
+    return { chill: 'Chill de ', fiesta: 'Fiesta en ', viaje: 'Viaje en ', visita: 'Liada en ' }[k] + l;
+  } catch (e) { return S.name || 'La liada'; }
+}
 async function fixLocs(sid, pid) {
   const sd = await db.doc('sessions/' + sid).get(); if (!sd.exists) return 0; const S = sd.data();
   let q = db.collection('logs').where('sid', '==', sid); if (pid) q = q.where('pid', '==', pid);
@@ -318,7 +331,7 @@ exports.proximo = onRequest({ region: REGION, invoker: 'public', cors: true, max
     const g = {};
     Object.keys(L.p || {}).forEach((id) => { const q = L.p[id]; if (!q || !q.name || !here(q)) return; const l = locOf(q) || '¿?'; const k = nrm(l); (g[k] = g[k] || { loc: l, names: [] }).names.push(q.name); });
     const sitios = Object.values(g).sort((a, b) => b.names.length - a.names.length).map((x) => ({ loc: x.loc, names: x.names.sort((a, b) => a.localeCompare(b, 'es')) }));
-    const liada = S.title || S.name || '';
+    const liada = await liadaTitle(S);
     const pid = Object.keys(L.p || {}).find((id) => canon(L.p[id].name) === canon(me));
     if (!pid) { if (!fallback) fallback = { active: false, name: me, msg: 'No estás en esta liada', liada, sitios, now }; continue; }
     const p = L.p[pid];
@@ -376,7 +389,7 @@ exports.anotar = onRequest({ region: REGION, invoker: 'public', cors: true, maxI
     await db.collection('activity').add({ act: 'add', amt, at: now, by: uid, pname: p.name, sid: d.id, ts: now });
     const hh = (t) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
     const f = (x) => String(x).replace('.', ',');
-    return out({ ok: true, name: p.name, amt, loc, at: now, next: now + min * 60000, min, liada: S.title || S.name || '',
+    return out({ ok: true, name: p.name, amt, loc, at: now, next: now + min * 60000, min, liada: await liadaTitle(S),
       msg: '💧 ' + f(amt) + ' ml apuntado a las ' + hh(now) + (loc ? ' · ' + loc : '') + '. Próximo a las ' + hh(now + min * 60000) + '.' });
   }
   return out({ ok: false, msg: 'No estás en ninguna liada en curso' });
