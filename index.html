@@ -372,6 +372,13 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 #tv[hidden]{display:none}
 body.tvOn{overflow:hidden}
 body.tvOn .notes{width:min(1100px,calc(100% - 48px));top:24px}
+.tv-cel{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(5,10,12,.72);animation:tvcIn .4s ease-out;pointer-events:none}
+.tv-cel.out{animation:tvcOut .5s ease-in forwards}
+.tv-cel .cc{color:#eef3f5;background:#13222a;border:3px solid #3ccf91;border-radius:28px;padding:1.2em 1.8em;text-align:center;max-width:min(1100px,90vw);font-size:clamp(18px,2.2vw,44px);box-shadow:0 0 80px rgba(60,207,145,.35);animation:tvcPop .6s cubic-bezier(.2,1.6,.4,1)}
+.tv-cel h1{margin:0 0 .25em;font-size:2.1em;color:#3ccf91}.tv-cel .big{font-size:1.4em;margin:.1em 0 .5em}.tv-cel .ppl{display:flex;flex-wrap:wrap;justify-content:center;gap:.35em .9em}.tv-cel .ppl span{display:inline-flex;align-items:center;gap:.3em}
+.tv-cel .cf{position:absolute;top:-10vh;font-size:clamp(24px,3vw,56px);animation:tvcFall linear forwards}
+@keyframes tvcIn{from{opacity:0}}@keyframes tvcOut{to{opacity:0}}@keyframes tvcPop{from{transform:scale(.6);opacity:0}}
+@keyframes tvcFall{to{transform:translateY(120vh) rotate(540deg)}}
 body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:20px}
 .tv-top{display:flex;align-items:center;gap:1.2em;padding:.7em 1.2em;background:#121b20;border-bottom:1px solid #22313a;white-space:nowrap;overflow:hidden}
 .tv-top b{font-size:1.35em}
@@ -2193,7 +2200,11 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var tot=xs.reduce(function(a,x){return a+(+x.amt||0);},0),n=xs.length,t=MULTI_T[Math.floor(Math.random()*MULTI_T.length)];
     var lines=xs.map(function(x){var pi=-1;state.people.forEach(function(q,i){if(q.id===x.pid)pi=i;});return '<span style="display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0">'+(pi>=0?'<i class="dot" style="background:'+colorOf(pi)+'"></i>':'')+'<b>'+esc(name(x.pid))+'</b> '+fmt(x.amt)+' ml</span>';}).join('');
     var by=xs[0].by&&whoName(xs[0].by);
-    bigNote('new','<div class="bn-t">'+t+'</div><div class="bn-m" style="font-size:1.15em">Somos <b>'+n+'</b> · <b>'+fmt(tot)+' ml</b> entre todos <span class="bn-s">a las '+hhmm(xs[0].ts)+'</span></div><div class="bn-m" style="flex-wrap:wrap;display:flex">'+lines+'</div>'+(by?'<div class="bn-s">Lo registró '+esc(by)+'</div>':''));
+    if(!tvOn)bigNote('new','<div class="bn-t">'+t+'</div><div class="bn-m" style="font-size:1.15em">Somos <b>'+n+'</b> · <b>'+fmt(tot)+' ml</b> entre todos <span class="bn-s">a las '+hhmm(xs[0].ts)+'</span></div><div class="bn-m" style="flex-wrap:wrap;display:flex">'+lines+'</div>'+(by?'<div class="bn-s">Lo registró '+esc(by)+'</div>':''));
+    if(tvOn){var tvp=xs.map(function(x){var pi=-1;state.people.forEach(function(q,i){if(q.id===x.pid)pi=i;});return '<span>'+(pi>=0?'<i class="dot" style="background:'+colorOf(pi)+'"></i>':'')+'<b>'+esc(name(x.pid))+'</b> '+fmt(x.amt)+' ml</span>';}).join('');
+      var cel=document.createElement('div');cel.className='tv-cel';var cf='';for(var ci=0;ci<26;ci++)cf+='<span class="cf" style="left:'+Math.round(Math.random()*100)+'vw;animation-duration:'+(2.5+Math.random()*3).toFixed(2)+'s;animation-delay:'+(Math.random()*1.5).toFixed(2)+'s">'+['💧','🎉','🫗','✨','💦','🥳'][ci%6]+'</span>';
+      cel.innerHTML=cf+'<div class="cc"><h1>'+t+'</h1><div class="big">Somos <b>'+n+'</b> · <b>'+fmt(tot)+' ml</b> entre todos</div><div class="ppl">'+tvp+'</div><div style="opacity:.6;font-size:.7em;margin-top:.6em">a las '+hhmm(xs[0].ts)+'</div></div>';
+      document.body.appendChild(cel);setTimeout(function(){cel.classList.add('out');setTimeout(function(){cel.remove();},600);},7000);}
     if(!sndOn||Date.now()-lastDing<1200)return;lastDing=Date.now();ding();setTimeout(ding,220);
     try{if(NP.vib&&navigator.vibrate)navigator.vibrate([60,60,60]);}catch(e){}
   }
