@@ -5,9 +5,12 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onRequest } = require('firebase-functions/v2/https');
-const admin = require('firebase-admin');
-admin.initializeApp();
-const db = admin.firestore();
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+const { getStorage } = require('firebase-admin/storage');
+initializeApp();
+const db = getFirestore();
 const REGION = 'europe-west1';
 const URL = 'https://victorguinot.github.io/chorrometro/';
 
@@ -16,7 +19,7 @@ function dur(ms) { const m = Math.round(ms / 60000); if (m < 60) return m + ' mi
 
 async function send(uid, tokens, msg) {
   if (!tokens || !tokens.length) return;
-  const res = await admin.messaging().sendEachForMulticast({
+  const res = await getMessaging().sendEachForMulticast({
     tokens,
     data: { title: msg.title, body: msg.body || '', tag: msg.tag || 'chorro', url: msg.url || URL },
     webpush: { headers: { Urgency: 'high', TTL: '1800' }, notification: { title: msg.title, body: msg.body || '', icon: URL + 'icon-192.png', tag: msg.tag || 'chorro' }, fcmOptions: { link: msg.url || URL } }
@@ -29,7 +32,7 @@ async function send(uid, tokens, msg) {
       if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token' || c === 'messaging/invalid-argument') bad.push(tokens[i]);
     }
   });
-  if (bad.length) await db.doc('push/' + uid).update({ tokens: admin.firestore.FieldValue.arrayRemove(...bad) });
+  if (bad.length) await db.doc('push/' + uid).update({ tokens: FieldValue.arrayRemove(...bad) });
 }
 
 /* Resumen compacto por liada (lasts/{sid}): último chorro de cada persona (l) y datos de cada persona (p).
@@ -167,7 +170,7 @@ exports.copia = onSchedule({ schedule: '0 4 * * *', region: REGION, timeZone: 'E
   const cols = ['sessions', 'people', 'logs', 'activity', 'trash', 'places', 'colors', 'aliases', 'accounts', 'regnames', 'members', 'meta'];
   const out = { app: 'Chorrómetro', exportado: new Date().toISOString() };
   for (const c of cols) { const s = await db.collection(c).get(); out[c] = s.docs.map((d) => ({ ...d.data(), _id: d.id })); }
-  const day = new Date().toISOString().slice(0, 10), bucket = admin.storage().bucket();
+  const day = new Date().toISOString().slice(0, 10), bucket = getStorage().bucket();
   await bucket.file('backups/chorrometro-' + day + '.json').save(JSON.stringify(out), { contentType: 'application/json', resumable: false });
   const [files] = await bucket.getFiles({ prefix: 'backups/' }); const lim = Date.now() - 45 * 86400000;
   for (const f of files) { const m = f.name.match(/(\d{4}-\d{2}-\d{2})\.json$/); if (m && new Date(m[1]).getTime() < lim) await f.delete().catch(() => {}); }
@@ -208,7 +211,7 @@ exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: RE
   const id = ev.params.id, b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   // resumen para «avisos»
   if (a && a.sid && !(b && b.sid === a.sid && JSON.stringify(pick(a)) === JSON.stringify(pick(b)))) await db.doc('lasts/' + a.sid).set({ p: { [id]: pick(a) } }, { mergeFields: ['p.' + id] });
-  if (b && b.sid && (!a || a.sid !== b.sid)) await db.doc('lasts/' + b.sid).update({ ['p.' + id]: admin.firestore.FieldValue.delete() }).catch(() => {});
+  if (b && b.sid && (!a || a.sid !== b.sid)) await db.doc('lasts/' + b.sid).update({ ['p.' + id]: FieldValue.delete() }).catch(() => {});
   // 🤖 salida automática recién marcada → aviso a esa persona
   if (a && a.gone && a.autoGone === a.gone && !(b && b.autoGone === a.autoGone)) { try { await avisoAutoFin(id, a); } catch (e) { console.log('autofin', e.message); } }
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
@@ -254,7 +257,7 @@ exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION
     const [sid, pid] = k.split('|');
     const q = await db.collection('logs').where('sid', '==', sid).where('pid', '==', pid).select('ts').get();
     let m = 0; const now = Date.now(); q.docs.forEach((d) => { const t = d.data().ts; if (t && t <= now + 60000 && t > m) m = t; });
-    if (m) await db.doc('lasts/' + sid).set({ l: { [pid]: m } }, { mergeFields: ['l.' + pid] }); else await db.doc('lasts/' + sid).update({ ['l.' + pid]: admin.firestore.FieldValue.delete() }).catch(() => {});
+    if (m) await db.doc('lasts/' + sid).set({ l: { [pid]: m } }, { mergeFields: ['l.' + pid] }); else await db.doc('lasts/' + sid).update({ ['l.' + pid]: FieldValue.delete() }).catch(() => {});
   }
 });
 exports.accesoLiadas = onDocumentWritten({ document: 'sessions/{id}', region: REGION }, async (ev) => {
@@ -338,8 +341,8 @@ exports.anotar = onRequest({ region: REGION, invoker: 'public', cors: true, maxI
     if (last && now - last < 60000) return out({ ok: false, msg: 'Ya tienes un chorro apuntado hace un momento' });
     // si estaba marcado como ido, vuelve (con una ausencia entre medias si hace más de 30 min)
     if (p.gone && p.gone < now) {
-      const upd = { gone: null, autoGone: admin.firestore.FieldValue.delete() };
-      if (now - p.gone > 30 * 60000) upd.away = admin.firestore.FieldValue.arrayUnion({ f: p.gone, t: now });
+      const upd = { gone: null, autoGone: FieldValue.delete() };
+      if (now - p.gone > 30 * 60000) upd.away = FieldValue.arrayUnion({ f: p.gone, t: now });
       await ref.update(upd);
     }
     const tl = (S.locs && S.locs.length) ? S.locs : (S.loc ? [{ loc: S.loc, at: S.start }] : []);
