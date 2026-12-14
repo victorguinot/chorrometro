@@ -274,3 +274,52 @@ exports.proximo = onRequest({ region: REGION, invoker: 'public', cors: true, max
   if (fallback) { res.json(fallback); return; }
   res.json({ active: false, name: me, msg: 'No estás en ninguna liada en curso' });
 });
+
+// ⚡ Atajo «Enchorrarse»: apunta un chorro a quien tiene el enlace personal, en la liada en curso, a esta hora y en su sitio
+exports.anotar = onRequest({ region: REGION, invoker: 'public', cors: true, maxInstances: 3 }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const out = (o, code) => res.status(code || 200).json(o);
+  const k = String((req.query.k || (req.body && req.body.k) || '')).trim();
+  if (k.length < 20) return out({ ok: false, msg: 'Falta tu código personal (Ajustes → Widget y atajo)' }, 400);
+  const w = await db.doc('widget/' + k).get();
+  if (!w.exists) return out({ ok: false, msg: 'Código no válido: crea uno nuevo en Ajustes' }, 404);
+  const uid = w.data().uid;
+  let amt = parseFloat(String(req.query.a || (req.body && req.body.a) || '0.75').replace(',', '.').replace(/[^0-9.]/g, ''));
+  if (!(amt >= 0.25 && amt <= 2)) return out({ ok: false, msg: 'Cantidad no válida' }, 400);
+  amt = Math.round(amt * 4) / 4;
+  const [mem, acc, pu, st, alSnap, ses] = await Promise.all([db.doc('members/' + uid).get(), db.doc('accounts/' + uid).get(), db.doc('push/' + uid).get(), db.doc('meta/settings').get(), db.doc('aliases/map').get(), db.collection('sessions').where('end', '==', null).get()]);
+  const M = mem.exists ? mem.data() : {};
+  if (M.status !== 'approved' || !(M.role === 'owner' || M.role === 'colab')) return out({ ok: false, msg: 'Tu cuenta no tiene permiso para apuntar' }, 403);
+  const me = acc.exists ? acc.data().name : '';
+  if (!me) return out({ ok: false, msg: 'Vincula tu cuenta a tu nombre en la app («Soy yo»)' });
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const x = nrm(n); return al[x] ? nrm(al[x]) : x; };
+  const sett = st.exists ? st.data() : {}; const min = (pu.exists && pu.data().min) || (sett.notif && sett.notif.min) || 60;
+  const now = Date.now();
+  for (const d of ses.docs) {
+    const S = d.data(); if (S.deleted) continue;
+    const ps = await db.collection('people').where('sid', '==', d.id).get();
+    const pd = ps.docs.find((x) => canon(x.data().name) === canon(me));
+    if (!pd) continue;
+    const p = pd.data(), ref = db.doc('people/' + pd.id);
+    const mine = await db.collection('logs').where('pid', '==', pd.id).get();
+    const last = mine.docs.reduce((m, x) => Math.max(m, x.data().ts || 0), 0);
+    if (last && now - last < 60000) return out({ ok: false, msg: 'Ya tienes un chorro apuntado hace un momento' });
+    // si estaba marcado como ido, vuelve (con una ausencia entre medias si hace más de 30 min)
+    if (p.gone && p.gone < now) {
+      const upd = { gone: null, autoGone: admin.firestore.FieldValue.delete() };
+      if (now - p.gone > 30 * 60000) upd.away = admin.firestore.FieldValue.arrayUnion({ f: p.gone, t: now });
+      await ref.update(upd);
+    }
+    const tl = (S.locs && S.locs.length) ? S.locs : (S.loc ? [{ loc: S.loc, at: S.start }] : []);
+    const sLoc = (tl.filter((x) => x.at <= now).pop() || tl[0] || {}).loc || S.loc || '';
+    const mv = (p.moves || []).filter((x) => x.at <= now).sort((a, b) => a.at - b.at).pop();
+    const loc = (mv && mv.loc) || sLoc;
+    await db.collection('logs').add({ pid: pd.id, ts: now, amt, by: uid, sid: d.id, loc, via: 'atajo' });
+    await db.collection('activity').add({ act: 'add', amt, at: now, by: uid, pname: p.name, sid: d.id, ts: now });
+    const hh = (t) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+    const f = (x) => String(x).replace('.', ',');
+    return out({ ok: true, name: p.name, amt, loc, at: now, next: now + min * 60000, min, liada: S.title || S.name || '',
+      msg: '💧 ' + f(amt) + ' ml apuntado a las ' + hh(now) + (loc ? ' · ' + loc : '') + '. Próximo a las ' + hh(now + min * 60000) + '.' });
+  }
+  return out({ ok: false, msg: 'No estás en ninguna liada en curso' });
+});
