@@ -169,6 +169,7 @@ body.screen .asubar{display:none!important}
 .bn{pointer-events:auto;cursor:pointer;position:relative;overflow:hidden;border-radius:12px;padding:14px 18px 16px;background:var(--surf);color:var(--ink);border:2px solid var(--acc);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:bnIn .35s ease-out}
 .bn-turno{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 18%,var(--surf))}
 .bn-new{border-color:var(--c1);background:color-mix(in srgb,var(--c1) 14%,var(--surf))}.bn-new .bn-t{color:var(--c1)}.bn-new .bn-bar{background:var(--c1)}
+.bn-ach{border-color:#d6a81c;background:color-mix(in srgb,#d6a81c 16%,var(--surf))}.bn-ach .bn-t{color:#a67c00}.bn-ach .bn-bar{background:#d6a81c}
 .bn-back{border-color:#16a34a;background:color-mix(in srgb,#16a34a 14%,var(--surf))}.bn-back .bn-t{color:#16a34a}.bn-back .bn-bar{background:#16a34a}
 .bn-gone{border-color:var(--mut);background:color-mix(in srgb,var(--mut) 14%,var(--surf))}.bn-gone .bn-bar{background:var(--mut)}
 .bn-chorro{background:color-mix(in srgb,var(--acc) 14%,var(--surf))}
@@ -934,6 +935,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     renderNext();
     var el=$('alerts'),list=lateList(),html='';
     if(typeof checkTurns==='function'&&(!db||sessions.length))checkTurns(list);
+    if(typeof liveAch==='function'&&(!db||sessions.length))try{liveAch();}catch(e){console.warn('ach',e);}
     var seA=sess(viewSid),nA=Date.now(),mlA=myHere(seA,nA);if(mlA!=null)list=list.filter(function(x){return withMe(x.p,seA,nA,mlA);});
     if(list.length){
       var lim=cfg.min<60?cfg.min+' min':fmt(cfg.min/60)+' h';
@@ -2356,13 +2358,53 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     bigNote('turno','<div class="bn-t">⏰ Le toca</div><div class="bn-m">'+nuevos.map(function(x){var pi=state.people.indexOf(x.p);return '<span class="bn-p"><i class="dot" style="background:'+colorOf(pi)+'"></i><b>'+esc(x.p.name)+'</b></span>';}).join(' ')+'</div><div class="bn-s">Más de '+(cfg.min<60?cfg.min+' min':fmt(cfg.min/60)+' h')+' sin tomar</div>');
     if(almOn){alarm();try{if(NP.vib&&navigator.vibrate)navigator.vibrate([150,80,150]);}catch(e){}}
   }
+
+  /* 🏅 Logros en directo: rachas, hitos, sequías, cambios de líder… (solo lo que pasa con la app abierta) */
+  var ACH={sid:null,seen:{},lead:null,t0:0};
+  function achList(){
+    var se=sess(viewSid),now=Date.now(),H=3600000,out=[];if(!se||!isActive(viewSid))return out;
+    var gap=(cfg.min||60)*60000+10*60000,byP={},tot=0;
+    state.logs.forEach(function(l){(byP[l.pid]=byP[l.pid]||[]).push(l);tot+=l.amt;});
+    state.people.forEach(function(p){var ls=(byP[p.id]||[]).slice().sort(function(a,b){return a.ts-b.ts;}),nm=p.name,ml=0;
+      ls.forEach(function(l){ml+=l.amt;});
+      // racha: chorros seguidos sin pasarse del intervalo de aviso (+10 min de margen)
+      var run=ls.length?1:0;for(var i=ls.length-1;i>0;i--){if(ls[i].ts-ls[i-1].ts-awayIn(p,ls[i-1].ts,ls[i].ts)<=gap)run++;else break;}
+      [5,10,15,20,25,30].forEach(function(n){if(run>=n)out.push({k:'run'+n+'|'+p.id,i:'🏅',t:nm+': '+n+' chorros seguidos sin saltarse ninguno',s:'Siempre a su hora. ¡Máquina!'});});
+      // hitos de ml
+      [5,10,15,20,25,30,40,50].forEach(function(n){if(ml>=n)out.push({k:'ml'+n+'|'+p.id,i:'💧',t:nm+' llega a '+n+' ml',s:ls.length+' chorros en esta liada'});});
+      // hat-trick: 3 chorros en 90 min
+      for(var j=2;j<ls.length;j++)if(ls[j].ts-ls[j-2].ts<=90*60000){out.push({k:'hat|'+p.id+'|'+ls[j-2].id,i:'🎩',t:'Hat-trick de '+nm,s:'3 chorros en '+dur(ls[j].ts-ls[j-2].ts)});j+=2;}
+      // campanadas
+      ls.forEach(function(l){var d=new Date(l.ts);if(d.getHours()===0&&d.getMinutes()<10)out.push({k:'camp|'+p.id+'|'+d.toDateString(),i:'🕛',t:'Campanadas para '+nm,s:'Chorro a las '+hhmm(l.ts)});});
+      // sequía: presente y sin apuntar
+      if(!p.gone&&presentAt(p,se,now)){var ref=ls.length?ls[ls.length-1].ts:Math.max(p.at||se.start,se.start),aw=awayIn(p,ref,now);
+        [2,3].forEach(function(h){if(now-ref-aw>=h*H)out.push({k:'dry'+h+'|'+p.id+'|'+ref,i:'🐢',t:nm+' lleva '+h+' h sin apuntar',s:h===2?'¿Se ha dormido o se le ha olvidado?':'Que alguien le eche un ojo 👀'});});}
+    });
+    [25,50,75,100,150,200].forEach(function(n){if(tot>=n)out.push({k:'tot'+n,i:'🎉',t:'Entre todos ya lleváis '+n+' ml',s:sTitle(se)});});
+    return out;
+  }
+  function liveAch(){
+    if(!db&&!state.logs.length)return;var sid=viewSid;if(!sid||!isActive(sid))return;
+    var L=achList(),first=ACH.sid!==sid;
+    if(first){ACH={sid:sid,seen:{},lead:null,t0:Date.now()};}
+    // líder del ranking (ml), con al menos 2 ml
+    var mlBy={};state.logs.forEach(function(l){mlBy[l.pid]=(mlBy[l.pid]||0)+l.amt;});var top=Object.keys(mlBy).sort(function(a,b){return mlBy[b]-mlBy[a];}),lead=top[0]&&mlBy[top[0]]>=2&&!(top[1]&&mlBy[top[1]]===mlBy[top[0]])?top[0]:ACH.lead;
+    var fresh=[];L.forEach(function(x){if(!ACH.seen[x.k]){ACH.seen[x.k]=1;fresh.push(x);}});
+    if(lead&&ACH.lead&&lead!==ACH.lead&&!first)fresh.push({i:'👑',t:name(lead)+' pasa a liderar el ranking',s:fmt(mlBy[lead])+' ml · adelanta a '+name(ACH.lead)});
+    ACH.lead=lead;
+    if(first||Date.now()-ACH.t0<5000||NP.ach===false)return;
+    // si salen muchos de golpe (p. ej. al reconectar), se agrupan
+    if(fresh.length>3){bigNote('ach','<div class="bn-t">🏅 Logros en directo</div>'+fresh.slice(0,6).map(function(x){return '<div class="bn-s">'+x.i+' '+esc(x.t)+'</div>';}).join(''));return;}
+    fresh.forEach(function(x){bigNote('ach','<div class="bn-t">'+x.i+' '+esc(x.t)+'</div>'+(x.s?'<div class="bn-s">'+esc(x.s)+'</div>':''));});
+  }
+  setInterval(liveAch,60000);
   /* preferencias de avisos */
-  var NP_DEF={others:true,mine:true,arr:true,gone:true,back:true,turns:true,myturn:true,dur:'normal',snd:false,vib:true,alarm:false},NP={},npOrg=null,npOwn=false;
+  var NP_DEF={others:true,mine:true,arr:true,gone:true,back:true,turns:true,myturn:true,ach:true,dur:'normal',snd:false,vib:true,alarm:false},NP={},npOrg=null,npOwn=false;
   function npLoad(){var o=null;try{o=JSON.parse(localStorage.getItem('fichajes-np'));}catch(e){}npOwn=!!o;var b=Object.assign({},NP_DEF,npOrg||{});
     if(!o){try{if(localStorage.getItem('fichajes-snd')==='1')b.snd=true;if(localStorage.getItem('fichajes-alm')==='1')b.alarm=true;}catch(e){}}
     NP=Object.assign(b,o||{});sndOn=!!NP.snd;almOn=!!NP.alarm;}
   npLoad();
-  var NP_ROWS=[['others','💧 Chorros de los demás'],['mine','💧 Mis propios chorros'],['arr','🎉 Llega alguien nuevo'],['gone','🚪 Alguien se va'],['back','🚪 Alguien vuelve'],['turns','⏰ A alguien le toca'],['myturn','⏰ Me toca a mí']];
+  var NP_ROWS=[['others','💧 Chorros de los demás'],['mine','💧 Mis propios chorros'],['arr','🎉 Llega alguien nuevo'],['gone','🚪 Alguien se va'],['back','🚪 Alguien vuelve'],['turns','⏰ A alguien le toca'],['myturn','⏰ Me toca a mí'],['ach','🏅 Logros en directo']];
   function openNP(){
     var m=$('shareModal');m.hidden=false;
     var close=function(){m.hidden=true;m.innerHTML='';};
