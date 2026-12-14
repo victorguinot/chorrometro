@@ -120,6 +120,7 @@ body.screen .nbox .dot{width:16px;height:16px}
 #wrapM .wr-x{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 22px);right:10px;background:none;border:0;color:#fff;font-size:22px;padding:6px 10px;cursor:pointer}
 #wrapM .wr-go{margin-top:28px;padding:12px 28px;border:0;border-radius:99px;background:#fff;color:#14262b;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer}
 #wrapM .wr-md{justify-content:center;margin-top:18px}#wrapM .wr-md .medal{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.35);color:#fff}
+.cmpl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.cmpl button{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--mut);font-family:inherit;font-size:13px;cursor:pointer;width:auto;margin:0}.cmpl button i{width:10px;height:10px;border-radius:50%;background:var(--line)}.cmpl button.on{color:var(--ink);border-color:var(--cc);background:var(--surf)}.cmpl button.on i{background:var(--cc)}.cmpl small{opacity:.7}
 .medal[data-mdesc]{cursor:help}.mtip{position:fixed;z-index:200;max-width:260px;background:var(--ink);color:var(--surf);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
 [data-pcard]{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 #nightBox{display:none}body.screen.scrNight #nightBox{display:block}
@@ -2533,6 +2534,31 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     }
     return page(null);
   }
+  /* Comparativa entre liadas: ml por hora desde el inicio (o acumulado), varias liadas superpuestas */
+  var CMPS=null,CMPM='h',CMPC=['#0b6e7f','#e0567a','#f08a24','#2fae6a','#7b3fa0','#3f8de0','#c9a227','#8a5a44','#14a3a3','#d2416e','#5b6b2a','#6b5bd2'];
+  function cmpSection(ev,D){
+    var H=3600000,cand=ev.filter(function(x){return x.n>0;}).sort(function(a,b){return b.se.start-a.se.start;}).slice(0,12);
+    if(cand.length<2)return '';
+    if(!CMPS)CMPS=cand.slice(0,4).map(function(x){return x.se.id;});
+    var col={};cand.forEach(function(x,i){col[x.se.id]=CMPC[i%CMPC.length];});
+    var ser=cand.filter(function(x){return CMPS.indexOf(x.se.id)>=0;}).map(function(x){var st=x.se.start,en=x.se.end||Date.now(),nh=Math.min(48,Math.max(1,Math.ceil((en-st)/H))),b=[];for(var i=0;i<nh;i++)b.push(0);
+      D.logs.forEach(function(l){if(l.sid!==x.se.id)return;var k=Math.floor((l.ts-st)/H);if(k>=0&&k<nh)b[k]+=l.amt;});
+      var acc=0,pts=b.map(function(v){acc+=v;return CMPM==='acc'?acc:v;}),pk=0;b.forEach(function(v,i){if(v>b[pk])pk=i;});return {x:x,c:col[x.se.id],b:b,pts:pts,nh:nh,pk:pk,tot:acc};});
+    var W=640,Ht=250,L=34,R=10,T=12,B=26,pw=W-L-R,ph=Ht-T-B,mxH=1,mxY=0.25;ser.forEach(function(r){if(r.nh>mxH)mxH=r.nh;r.pts.forEach(function(v){if(v>mxY)mxY=v;});});
+    var X=function(h){return L+pw*h/mxH;},Y=function(v){return T+ph*(1-v/mxY);},g='';
+    var st=mxY<=2?0.25:mxY<=5?1:mxY<=12?2:mxY<=30?5:10;mxY=Math.ceil(mxY/st-1e-9)*st;for(var v=0;v<=mxY+1e-9;v+=st)g+='<line x1="'+L+'" x2="'+(L+pw)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" style="stroke:var(--line)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="10" style="fill:var(--mut)">'+fmt(v)+'</text>';
+    var hs=mxH<=8?1:mxH<=16?2:mxH<=30?4:6;for(var hh=0;hh<=mxH;hh+=hs)g+='<text x="'+X(hh)+'" y="'+(Ht-8)+'" text-anchor="middle" font-size="10" style="fill:var(--mut)">'+(hh?'+'+hh+' h':'inicio')+'</text>';
+    ser.forEach(function(r){var d='M'+X(0)+' '+Y(0);r.pts.forEach(function(v,i){d+=' L'+X(CMPM==='acc'?i+1:i+0.5)+' '+Y(v);});if(CMPM!=='acc')d+=' L'+X(r.nh)+' '+Y(0);
+      g+='<path d="'+d+'" fill="none" style="stroke:'+r.c+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      r.pts.forEach(function(v,i){if(!r.b[i])return;g+='<circle cx="'+X(CMPM==='acc'?i+1:i+0.5)+'" cy="'+Y(v)+'" r="3" style="fill:'+r.c+';stroke:var(--surf)" stroke-width="1"><title>'+esc(sTitle(r.x.se))+' · hora '+(i+1)+': '+fmt(r.b[i])+' ml'+(CMPM==='acc'?' (acumulado '+fmt(v)+' ml)':'')+'</title></circle>';});});
+    var top=ser.slice().sort(function(a,b){return (b.b[b.pk]||0)-(a.b[a.pk]||0);})[0];
+    return '<h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">🔥 Comparativa entre liadas<span class="segb"><button type="button" data-cmpm="h" class="'+(CMPM==='h'?'on':'')+'">ml por hora</button><button type="button" data-cmpm="acc" class="'+(CMPM==='acc'?'on':'')+'">Acumulado</button></span></h3>'+
+      '<div class="msg" style="margin:-4px 0 6px">'+(CMPM==='h'?'Mililitros que se tomaron en cada hora, contando desde que empezó cada liada.':'Mililitros sumados desde que empezó cada liada.')+' Toca las liadas para añadirlas o quitarlas.</div>'+
+      '<div class="cmpl">'+cand.map(function(x){var on=CMPS.indexOf(x.se.id)>=0;return '<button type="button" data-cmp="'+x.se.id+'" class="'+(on?'on':'')+'" style="--cc:'+col[x.se.id]+'"><i></i>'+esc(sTitle(x.se))+' <small>'+dmy(x.se.start).slice(0,5)+'</small></button>';}).join('')+'</div>'+
+      (ser.length?'<div class="chart"><svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="Comparativa de intensidad entre liadas">'+g+'</svg></div>'+
+        (top&&top.b[top.pk]?'<div class="msg">🏆 La hora más intensa: <b>'+esc(sTitle(top.x.se))+'</b>, '+fmt(top.b[top.pk])+' ml entre la hora '+top.pk+' y la '+(top.pk+1)+' ('+hhmm(top.x.se.start+top.pk*3600000)+'–'+hhmm(top.x.se.start+(top.pk+1)*3600000)+').</div>':'')
+      :'<div class="empty">Elige alguna liada.</div>');
+  }
   var statsKeepY=null;
   function renderStats(){
     var box=$('statsBox');if(statsKeepY===null)box.innerHTML='<div class="stats"><div class="empty">Calculando…</div></div>';else box.style.minHeight=box.offsetHeight+'px';
@@ -2619,6 +2645,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         h+='<h3>📈 Evolución del acumulado</h3><div class="msg" style="margin:-4px 0 6px">Mililitros acumulados de cada persona después de cada liada. Cada punto es una liada en la que sumó.</div><div class="chart" id="evcBox" style="position:relative;touch-action:pan-y"><svg viewBox="0 0 '+Wc+' '+Hc+'" role="img" aria-label="Evolución del acumulado liada a liada">'+gc+dts+'<line id="evcLine" x1="0" x2="0" y1="'+Tc+'" y2="'+(Tc+phc)+'" style="stroke:var(--mut)" stroke-dasharray="3 3" visibility="hidden"/></svg><div id="evcTip" class="evcTip" hidden></div></div>';
         EVC={n:nC,W:Wc,X:Xc,se:evC.map(function(sv){return sv.se;}),ser:ser2.map(function(sr){return {name:sr.o.name,c:sr.c,pts:sr.pts,first:sr.first};})};
       }
+      h+=cmpSection(ev,D);
       /* ranking de anfitriones */
       var HO={};ev.forEach(function(sv){var tl=locTimeline(sv.se);tl.forEach(function(seg,j){var to=j+1<tl.length?tl[j+1].at:Infinity,hs=Object.keys(P).filter(function(k){return isHostOf(seg.loc,k);}).sort();if(!hs.length)return;var key=hs.join('|'),o=HO[key]||(HO[key]={hs:hs,names:hs.map(function(k){return P[k].name;}),ch:{},ml:0,n:0,g:{}});o.ch[sv.se.id]=1;
         D.logs.forEach(function(l){if(l.sid===sv.se.id&&l.ts>=seg.at-60000&&l.ts<to&&pById[l.pid]&&(!l.loc||nrm(l.loc)===nrm(seg.loc))){o.ml+=l.amt;o.n++;var gk=canon(pById[l.pid].name);if(hs.indexOf(gk)<0)o.g[gk]=1;}});});});
@@ -2658,7 +2685,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(db&&(myAcct||myPick))h=wrapBtn(myAcct||myPick,true)+h;
       box.innerHTML=h;
       if(statsKeepY!==null){var ky=statsKeepY;statsKeepY=null;box.style.minHeight='';try{window.scrollTo(0,ky);}catch(e){}}
-      box.querySelectorAll('[data-mpc]').forEach(function(b){b.onclick=function(){MPC=b.dataset.mpc;statsKeepY=window.scrollY;renderStats();};});
+      box.querySelectorAll('[data-mpc]').forEach(function(b){b.onclick=function(){MPC=b.dataset.mpc;statsKeepY=window.scrollY;renderStats();};});box.querySelectorAll('[data-cmpm]').forEach(function(b){b.onclick=function(){CMPM=b.dataset.cmpm;statsKeepY=window.scrollY;renderStats();};});box.querySelectorAll('[data-cmp]').forEach(function(b){b.onclick=function(){var id=b.dataset.cmp,i=CMPS.indexOf(id);if(i>=0)CMPS.splice(i,1);else CMPS.push(id);statsKeepY=window.scrollY;renderStats();};});
       box.querySelectorAll('[data-chsum]').forEach(function(r){r.onclick=function(){showSummaryOf(r.dataset.chsum);};});
     }).catch(function(e){console.error('stats',e);box.style.minHeight='';box.innerHTML='<div class="stats"><div class="empty">No se pudieron cargar las estadísticas.<br><small style="opacity:.7">'+esc(((e&&e.stWhat)?e.stWhat+': ':'')+String(e&&(e.code||e.message)||e).slice(0,200))+'</small><br><button class="s" type="button" id="stRetry" style="margin-top:8px">↻ Reintentar</button></div></div>';if($('stRetry'))$('stRetry').onclick=function(){statsKeepY=null;renderStats();};});
     setTimeout(function(){var e=box.querySelector('.empty');if(e&&/Calculando/.test(e.textContent))e.innerHTML='Calculando… está tardando más de lo normal.<br><small style="opacity:.7">Esperando: '+(Object.keys(window.__stPend||{}).join(', ')||'dibujar')+(navigator.onLine?'':' · sin conexión')+'</small>';},20000);
