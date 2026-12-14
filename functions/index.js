@@ -215,6 +215,8 @@ async function avisoApuntado(l) {
 exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION }, async (ev) => {
   const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   const pairs = new Set(); [b, a].forEach((x) => { if (x && x.sid && x.pid) pairs.add(x.sid + '|' + x.pid); });
+  // marca qué liadas han cambiado para que la app solo relea esas (estadísticas con memoria)
+  { const rv = {}; [b, a].forEach((x) => { if (x && x.sid) rv[x.sid] = Date.now(); }); if (Object.keys(rv).length) { for (let t = 0; t < 3; t++) { try { await db.doc('meta/logrev').set(rv, { merge: true }); break; } catch (e) { if (t === 2) console.log('logrev', e.message); else await new Promise((r) => setTimeout(r, 300 * (t + 1))); } } } }
   if (a && b && a.sid === b.sid && a.pid === b.pid && a.ts === b.ts) return;
   // aviso a la persona cuando otro le apunta un chorro
   if (a && !b && a.pid && !a.imp && !a.bulk) { try { await avisoApuntado(a); } catch (e) { console.log('apuntado', e.message); } }

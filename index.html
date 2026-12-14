@@ -2386,9 +2386,37 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   var ACC=null,accWait=[];
   function accReady(){return ACC?Promise.resolve(ACC):new Promise(function(res){accWait.push(res);setTimeout(function(){res(ACC||{sids:null,mine:null});},6000);});}
   function watchAccess(){if(!db||!myId||isOwner)return;db.doc('access/'+myId).onSnapshot(function(d){ACC=d.exists?d.data():{sids:null,mine:null};var w=accWait;accWait=[];w.forEach(function(f){f(ACC);});if(ACC.mine){var o={};ACC.mine.forEach(function(x){o[x]=1;});mySids=o;mineLoaded=true;renderSessionBar();}},function(){ACC={sids:null,mine:null};var w=accWait;accWait=[];w.forEach(function(f){f(ACC);});});}
+  /* Chorros con memoria: guarda en el móvil los chorros de cada liada y solo vuelve a leer
+     las liadas que han cambiado (el servidor apunta en meta/logrev cuándo cambió cada una) */
+  var LOGC_K='chorro-logc-',LOGC_TTL=3*86400000;
+  function logRow(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt||0,sid:x.sid,loc:x.loc||null,by:x.by||null,temp:x.temp!=null?x.temp:null};}
+  function logcLoad(){try{var c=JSON.parse(localStorage.getItem(LOGC_K+(myId||''))||'null');if(c&&c.v===1&&c.s)return c;}catch(e){}return {v:1,s:{}};}
+  function logcSave(c){var k=LOGC_K+(myId||'');try{localStorage.setItem(k,JSON.stringify(c));}catch(e){try{localStorage.removeItem(k);}catch(e2){}}}
+  function logcPack(a){return a.map(function(l){return [l.id,l.pid,l.ts,l.amt,l.loc,l.by,l.temp];});}
+  function logcUnpack(a,sid){return a.map(function(r){return {id:r[0],pid:r[1],ts:r[2],amt:r[3],sid:sid,loc:r[4],by:r[5],temp:r[6]};});}
+  var logcStat={hit:0,miss:0};
+  function fetchSidLogs(sid){return db.collection('logs').where('sid','==',sid).get().then(function(s){return s.docs.map(logRow);});}
   function fetchAllLogs(){
-    if(!isOwner&&db)return accReady().then(function(A){if(!A||!A.sids)return fetchAllLogs0();return Promise.all(A.sids.map(function(sid){return db.collection('logs').where('sid','==',sid).get().then(function(s){return s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt||0,sid:x.sid,loc:x.loc||null,by:x.by||null,temp:x.temp!=null?x.temp:null};});},function(){return [];});})).then(function(a){return [].concat.apply([],a);});});
-    return fetchAllLogs0();}
+    if(!db)return Promise.resolve([]);
+    var sidsP=isOwner?db.collection('sessions').get().then(function(s){return s.docs.map(function(d){return d.id;});}):accReady().then(function(A){return A&&A.sids?A.sids:null;});
+    var revP=db.doc('meta/logrev').get({source:'server'}).then(function(d){return d.exists?d.data():null;},function(){return null;});
+    return Promise.all([sidsP,revP]).then(function(r){
+      var sids=r[0],rev=r[1];
+      if(!sids)return fetchAllLogs0();
+      if(!rev)return isOwner?fetchAllLogs0():Promise.all(sids.map(function(sid){return fetchSidLogs(sid).catch(function(){return [];});})).then(function(a){return [].concat.apply([],a);});
+      var c=logcLoad(),now=Date.now(),keep={},dirty=false;logcStat=window.__logc={hit:0,miss:0};
+      return Promise.all(sids.map(function(sid){
+        var rv=rev[sid]||0,e=c.s[sid];
+        if(e&&e.r===rv&&now-e.at<LOGC_TTL){keep[sid]=e;logcStat.hit++;return logcUnpack(e.l,sid);}
+        logcStat.miss++;
+        return fetchSidLogs(sid).then(function(a){keep[sid]={r:rv,at:now,l:logcPack(a)};dirty=true;return a;},function(){return [];});
+      })).then(function(a){
+        var out=[].concat.apply([],a);
+        if(dirty||Object.keys(c.s).length!==Object.keys(keep).length)logcSave({v:1,s:keep});
+        return out;
+      });
+    });
+  }
   function fetchAllLogs0(){
     var out=[];
     function page(after){
