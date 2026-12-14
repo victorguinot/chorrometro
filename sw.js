@@ -1,7 +1,7 @@
 /* Chorrómetro · funciona sin conexión: guarda la web en el móvil */
-var V='chorro-1797251278';
+var V='chorro-1797255609';
 var CORE=['./','index.html','fb.js','config.js','manifest.webmanifest','icon.svg','icon-192.png','apple-touch-icon.png','vendor/leaflet.js','vendor/leaflet.css','vendor/leaflet-heat.js',
-  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js',
   'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return Promise.all(CORE.map(function(u){return c.add(u).catch(function(){});}));}).then(function(){return self.skipWaiting();}));});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==V&&k.indexOf('chorro-')===0;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));});

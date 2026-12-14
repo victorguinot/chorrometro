@@ -4,6 +4,13 @@
   window.CHORRO_STANDALONE = true;
   var cfg = window.CHORRO_FIREBASE;
   firebase.initializeApp(cfg);
+  /* App Check: demuestra que las peticiones vienen de esta web (invisible para el usuario) */
+  try {
+    var ac = window.CHORRO_APPCHECK;
+    if (ac && ac.key && firebase.appCheck && /^https:$/.test(location.protocol)) {
+      firebase.appCheck().activate(ac.ent ? new firebase.appCheck.ReCaptchaEnterpriseProvider(ac.key) : new firebase.appCheck.ReCaptchaV3Provider(ac.key), true);
+    }
+  } catch (e) { console.warn('App Check', e); }
   var auth = firebase.auth(), fs = firebase.firestore();
   try { fs.settings({ ignoreUndefinedProperties: true, merge: true }); } catch (e) {}
   try { fs.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
