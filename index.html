@@ -2605,6 +2605,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var revP=db.doc('meta/logrev').get({source:'server'}).then(function(d){return d.exists?d.data():null;},function(){return null;});
     return Promise.all([sidsP,revP]).then(function(r){
       var sids=r[0],rev=r[1];
+      // aún no hay marcas del servidor (ningún chorro desde que se activó): el organizador crea el documento y desde ese momento todo cambio queda marcado
+      if(!rev&&isOwner&&sids){rev={};db.doc('meta/logrev').set({_desde:Date.now()},{merge:true}).catch(function(){});}
       if(!sids)return fetchAllLogs0();
       if(!rev)return isOwner?fetchAllLogs0():Promise.all(sids.map(function(sid){return fetchSidLogs(sid).catch(function(){return [];});})).then(function(a){return [].concat.apply([],a);});
       var c=logcLoad(),now=Date.now(),keep={},dirty=false;logcStat=window.__logc={hit:0,miss:0};
