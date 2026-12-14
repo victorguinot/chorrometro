@@ -105,6 +105,7 @@ body.screen .nbox .dot{width:16px;height:16px}
 .pcard h4{margin:14px 0 6px;font-size:14px}.pcard .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.pcard .kpi{background:var(--bg);border-radius:8px;padding:8px}.pcard .kpi .l{font-size:12px;color:var(--mut)}.pcard .kpi .v{font-weight:600;font-size:18px}
 .pcard table{width:100%;border-collapse:collapse;font-size:13px}.pcard td,.pcard th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}.pcard td.n,.pcard th.n{text-align:right}
 .medals{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.medal{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px}
+.medal[data-mdesc]{cursor:help}.mtip{position:fixed;z-index:200;max-width:260px;background:var(--ink);color:var(--surf);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
 [data-pcard]{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 #nightBox{display:none}body.screen.scrNight #nightBox{display:block}
 body.screen.scrNight #matrix,body.screen.scrNight #summary,body.screen.scrNight #chartBox,body.screen.scrNight .tblOnly,body.screen.scrNight section>h2:first-child,body.screen.scrNight #statsBox{display:none!important}
@@ -1630,7 +1631,23 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     }
     return M;
   }
-  function medalsHtml(list){return list&&list.length?'<div class="medals">'+list.map(function(m){return '<span class="medal">'+esc(m)+'</span>';}).join('')+'</div>':'';}
+  /* descripción de una medalla a partir de su texto («🌅 Llegó al D+2», «👯 Sincronizado con Ana»…) */
+  function medalKey(t){return nrm(String(t).replace(/D\+(\d+|…|N)/,'D+').replace(/ con.*$/,'').replace(/[×x]\d+$/,'').trim());}
+  function medalDesc(t){var sp=String(t).indexOf(' '),em=sp>0?t.slice(0,sp):'',nm=medalKey(sp>0?t.slice(sp+1):t),byEm=null,r=null;
+    MEDAL_HELP.forEach(function(g){g[1].forEach(function(m){if(medalKey(m[1])===nm&&(!em||m[0]===em||!r))r=m;});});r=r||byEm;return r?r[2]:'';}
+  function medalSpan(m,label){var d=medalDesc(m);return '<span class="medal"'+(d?' data-mdesc="'+esc(d)+'" tabindex="0"':'')+'>'+esc(label==null?m:label)+'</span>';}
+  function medalsHtml(list){return list&&list.length?'<div class="medals">'+list.map(function(m){return medalSpan(m);}).join('')+'</div>':'';}
+  /* popup con la descripción al pasar el cursor (o al tocar en el móvil) */
+  (function(){var tip=null,cur=null;
+    function hide(){if(tip)tip.hidden=true;cur=null;}
+    function show(el){var d=el.getAttribute('data-mdesc');if(!d)return;if(!tip){tip=document.createElement('div');tip.className='mtip';document.body.appendChild(tip);}
+      cur=el;tip.textContent=d;tip.hidden=false;var r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,vw=document.documentElement.clientWidth;
+      var x=Math.max(8,Math.min(vw-w-8,r.left+r.width/2-w/2)),y=r.top-h-8;if(y<8)y=r.bottom+8;tip.style.left=x+'px';tip.style.top=y+'px';}
+    document.addEventListener('mouseover',function(e){var el=e.target.closest&&e.target.closest('[data-mdesc]');if(el){if(el!==cur)show(el);}else if(cur)hide();});
+    document.addEventListener('click',function(e){var el=e.target.closest&&e.target.closest('[data-mdesc]');if(el){if(el===cur&&e.pointerType!=='mouse')hide();else show(el);}else hide();});
+    document.addEventListener('focusin',function(e){if(e.target.hasAttribute&&e.target.hasAttribute('data-mdesc'))show(e.target);});
+    window.addEventListener('scroll',hide,{passive:true,capture:true});
+  })();
   /* ficha de persona */
   function loadAll(){
     return loadAll0().then(function(D){D=visibleOnly(D);HIST=D;try{localStorage.setItem('fichajes-hist',JSON.stringify({at:Date.now(),u:myId||'',D:D}));}catch(e){}return D;});
@@ -1679,7 +1696,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
           (only?row('💧 ml',tot.ml,G.ml/G.c,'',false)+row('🔢 Chorros',tot.n,G.n/G.c,'',false):'')+
           (tot.h>=0.5?row('⚡ Ritmo (ml/h)',tot.ml/tot.h,G.ml/G.h,'',false):'')+
           (Me.gn&&G.gn?row('⏱️ Entre chorros',Me.gs/Me.gn,G.gs/G.gn,' min',true):'')+'</tbody></table></div>';})();}catch(e){console.error('cmp',e);}
-      var mk=Object.keys(MC);if(mk.length)h+='<h4>Medallas</h4><div class="medals">'+mk.sort(function(a,b){return MC[b]-MC[a];}).map(function(x){return '<span class="medal">'+esc(x.replace('D+','D+…'))+' ×'+MC[x]+'</span>';}).join('')+'</div>';
+      var mk=Object.keys(MC);if(mk.length)h+='<h4>Medallas</h4><div class="medals">'+mk.sort(function(a,b){return MC[b]-MC[a];}).map(function(x){return medalSpan(x,x.replace('D+','D+…')+' ×'+MC[x]);}).join('')+'</div>';
       h+='<h4>Liadas</h4><div class="scroll"><table><thead><tr><th>Liada</th><th class="n">ml</th><th class="n">Chorros</th><th class="n">Horas</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+(only?esc(sTitle(r.se)):'<span data-pcard="'+esc(nm)+'" data-pcsid="'+r.se.id+'" title="Ver solo esta liada">'+esc(sTitle(r.se))+'</span>')+'<div class="msg" style="margin:0">'+dmy(r.se.start)+(r.md.length?' · '+r.md.map(function(x){return x.split(' ')[0];}).join(' '):'')+'</div></td><td class="n">'+fmt(r.ml)+'</td><td class="n">'+r.n+'</td><td class="n">'+fmt(Math.round(r.h*10)/10)+'</td></tr>';}).join('')+'</tbody></table></div>';
       if(pl.length)h+='<h4>Sitios</h4><table><thead><tr><th>Sitio</th><th class="n">ml</th><th class="n">Chorros</th><th class="n">Horas</th></tr></thead><tbody>'+pl.map(function(x){return '<tr><td>📍 '+esc(x)+'</td><td class="n">'+fmt(places[x])+'</td><td class="n">'+(plN[x]||0)+'</td><td class="n">'+(plH[x]?fmt(Math.round(plH[x]*10)/10):'—')+'</td></tr>';}).join('')+'</tbody></table>';
       var c=m.querySelector('.empty');if(c)c.outerHTML=h;
