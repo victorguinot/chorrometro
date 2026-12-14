@@ -539,11 +539,11 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 <div id="nextBox" class="nbox" hidden></div>
 <div id="shareModal" class="smod" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
 <script src="config.js"></script>
 <script src="fb.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
@@ -759,7 +759,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(!viewSid||!canSee()){onData();return;}
     var err=function(){say('Se perdió la conexión con la tabla compartida. Recarga la página.');};
     var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))state.okP=true;var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g,auto:x.autoGone===g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,autoGone:x.autoGone||null,col:x.col,away:x.away||[],moves:x.moves||[],gps:x.gps||null};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
-    var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache)){state.okL=true;state.okSid=lsid;}state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();x._id=c.doc.id;notifyNew(x);});}firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
+    var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache)){state.okL=true;state.okSid=lsid;}state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();var fromSrv=!(s.metadata&&s.metadata.fromCache);if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();if(!x.ts||Math.abs(Date.now()-x.ts)>15*60000)return;x._id=c.doc.id;notifyNew(x);});}if(fromSrv)firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
   }
   function setView(sid){
     if(sid!==viewSid){viewSid=sid;editing=null;delLog=false;pendingDel=null;sel=null;subView();if(!$('trashBox').hidden)subTrash();if(!$('actBox').hidden)subAct();}
@@ -2622,6 +2622,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function logcPack(a){return a.map(function(l){return [l.id,l.pid,l.ts,l.amt,l.loc,l.by,l.temp];});}
   function logcUnpack(a,sid){return a.map(function(r){return {id:r[0],pid:r[1],ts:r[2],amt:r[3],sid:sid,loc:r[4],by:r[5],temp:r[6]};});}
   var logcStat={hit:0,miss:0};
+  function limitAll(arr,n,fn){var out=new Array(arr.length),i=0;function next(){if(i>=arr.length)return Promise.resolve();var k=i++;return Promise.resolve(fn(arr[k])).then(function(v){out[k]=v;return next();});}var w=[];for(var j=0;j<Math.min(n,arr.length);j++)w.push(next());return Promise.all(w).then(function(){return out;});}
   function fetchSidLogs(sid){return db.collection('logs').where('sid','==',sid).get().then(function(s){return s.docs.map(logRow);});}
   function fetchAllLogs(){
     if(!db)return Promise.resolve([]);
@@ -2632,14 +2633,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       // aún no hay marcas del servidor (ningún chorro desde que se activó): el organizador crea el documento y desde ese momento todo cambio queda marcado
       if(!rev&&isOwner&&sids){rev={};db.doc('meta/logrev').set({_desde:Date.now()},{merge:true}).catch(function(){});}
       if(!sids)return fetchAllLogs0();
-      if(!rev)return isOwner?fetchAllLogs0():Promise.all(sids.map(function(sid){return fetchSidLogs(sid).catch(function(){return [];});})).then(function(a){return [].concat.apply([],a);});
+      if(!rev)return isOwner?fetchAllLogs0():limitAll(sids,4,function(sid){return fetchSidLogs(sid).catch(function(){return [];});}).then(function(a){return [].concat.apply([],a);});
       var c=logcLoad(),now=Date.now(),keep={},dirty=false;logcStat=window.__logc={hit:0,miss:0};
-      return Promise.all(sids.map(function(sid){
+      return limitAll(sids,4,function(sid){
         var rv=rev[sid]||0,e=c.s[sid];
         if(e&&e.r===rv&&now-e.at<LOGC_TTL){keep[sid]=e;logcStat.hit++;return logcUnpack(e.l,sid);}
         logcStat.miss++;
         return fetchSidLogs(sid).then(function(a){keep[sid]={r:rv,at:now,l:logcPack(a)};dirty=true;return a;},function(){return [];});
-      })).then(function(a){
+      }).then(function(a){
         var out=[].concat.apply([],a);
         if(dirty||Object.keys(c.s).length!==Object.keys(keep).length)logcSave({v:1,s:keep});
         return out;

@@ -2,6 +2,11 @@
 (function () {
   'use strict';
   window.CHORRO_STANDALONE = true;
+  /* Firestore a veces se queda roto por un fallo interno («INTERNAL ASSERTION FAILED») y deja de leer: se recarga la página sola */
+  function fsBroken(m) { return /INTERNAL ASSERTION FAILED/.test(String(m || '')); }
+  function fsRecover() { try { var k = 'chorro-fsreload', t = +sessionStorage.getItem(k) || 0; if (Date.now() - t < 120000) return; sessionStorage.setItem(k, Date.now()); } catch (e) {} setTimeout(function () { location.reload(); }, 300); }
+  window.addEventListener('error', function (e) { if (fsBroken(e && (e.message || (e.error && e.error.message)))) fsRecover(); });
+  window.addEventListener('unhandledrejection', function (e) { if (fsBroken(e && e.reason && (e.reason.message || e.reason))) fsRecover(); });
   var cfg = window.CHORRO_FIREBASE;
   firebase.initializeApp(cfg);
   /* App Check: demuestra que las peticiones vienen de esta web (invisible para el usuario) */
