@@ -2113,11 +2113,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   setInterval(tvTick,1000);
   var tvTkSig='';
   function tvShell(){var el=$('tv');if(!$('tvTop')){el.innerHTML='<div id="tvTop"></div><div id="tvMain" style="min-height:0;display:grid"></div><div class="tv-tick" id="tvTk"></div>';tvTkSig='';}return el;}
+  function tkLoc(l){var p=pById(l.pid),se=sess(viewSid);return (p&&se?plocAt(p,se,l.ts):'')||l.loc||'';}
   function tvSetTick(items,live,now){var tk=$('tvTk');
     if(!items){tk.innerHTML='';tvTkSig='';return;}
-    var sig=(live?'1':'0')+items.map(function(l){return l.id+'|'+name(l.pid)+'|'+l.amt+'|'+(l.loc||'');}).join(',');
+    var sig=(live?'1':'0')+items.map(function(l){return l.id+'|'+name(l.pid)+'|'+l.amt+'|'+tkLoc(l);}).join(',');
     if(sig!==tvTkSig){tvTkSig=sig;
-      var one=items.length?items.map(function(l){var lc=l.loc||'';return '<span>💧 <b>'+esc(name(l.pid))+'</b> '+fmt(l.amt)+' ml'+(lc?' · '+esc(lc):'')+' <em data-ts="'+l.ts+'"></em></span>';}).join(''):'<span>Esperando el primer chorro…</span>';
+      var one=items.length?items.map(function(l){var lc=tkLoc(l);return '<span>💧 <b>'+esc(name(l.pid))+'</b> '+fmt(l.amt)+' ml'+(lc?' · 📍 '+esc(lc):'')+' <em data-ts="'+l.ts+'"></em></span>';}).join(''):'<span>Esperando el primer chorro…</span>';
       tk.innerHTML='<div class="tv-trk">'+one+one+'</div>';
       var tr=tk.firstChild;requestAnimationFrame(function(){var w=tr.scrollWidth/2;tr.style.setProperty('--d',Math.max(15,w/90)+'s');});}
     tk.querySelectorAll('em[data-ts]').forEach(function(e){var t=+e.dataset.ts;e.textContent=live?'hace '+dur(now-t):hhmm(t);});}
