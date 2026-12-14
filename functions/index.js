@@ -277,6 +277,18 @@ async function fixLocs(sid, pid) {
   if (ch.length) console.log('sitios corregidos', sid, pid || '*', ch.length);
   return ch.length;
 }
+/* 📍 Repaso único de los sitios de todos los chorros antiguos: se ejecuta solo una vez tras desplegar
+   (luego cada hora solo comprueba la marca meta/sitios, 1 lectura) */
+const SITIOS_V = 1;
+exports.revisaSitios = onSchedule({ schedule: 'every 60 minutes', region: REGION, timeZone: 'Europe/Madrid', retryCount: 0, timeoutSeconds: 540, memory: '512MiB' }, async () => {
+  const mk = await db.doc('meta/sitios').get();
+  if (mk.exists && (mk.data().v || 0) >= SITIOS_V) return;
+  const ses = await db.collection('sessions').get(); let n = 0;
+  for (const d of ses.docs) { try { n += await fixLocs(d.id); } catch (e) { console.log('sitios', d.id, e.message); } }
+  await db.doc('meta/sitios').set({ v: SITIOS_V, at: Date.now(), corregidos: n });
+  console.log('repaso de sitios hecho', ses.size, 'liadas', n, 'chorros corregidos');
+});
+
 exports.ultimoChorro = onDocumentWritten({ document: 'logs/{id}', region: REGION }, async (ev) => {
   const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   const pairs = new Set(); [b, a].forEach((x) => { if (x && x.sid && x.pid) pairs.add(x.sid + '|' + x.pid); });
