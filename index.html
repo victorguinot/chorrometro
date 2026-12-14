@@ -714,7 +714,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(!viewSid||!canSee()){onData();return;}
     var err=function(){say('Se perdió la conexión con la tabla compartida. Recarga la página.');};
     var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))state.okP=true;var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g,auto:x.autoGone===g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,autoGone:x.autoGone||null,col:x.col,away:x.away||[],moves:x.moves||[],gps:x.gps||null};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
-    var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache)){state.okL=true;state.okSid=lsid;}state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();notifyNew(x);});}firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
+    var firstL=true,lsid=viewSid;unL=db.collection('logs').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache)){state.okL=true;state.okSid=lsid;}state.logs=s.docs.map(function(d){var x=d.data();return {id:d.id,pid:x.pid,ts:x.ts,amt:x.amt,by:x.by,loc:x.loc||null,temp:x.temp!=null?x.temp:null};});onData();resolveLogs();if(!firstL&&isActive(lsid)){s.docChanges().forEach(function(c){if(c.type!=='added')return;var x=c.doc.data();x._id=c.doc.id;notifyNew(x);});}firstL=false;},function(e){if(e&&/permission/i.test(e.code||e.message||'')&&!isOwner){setTimeout(function(){if(viewSid===lsid)subView();},5000);return;}err(e);});
   }
   function setView(sid){
     if(sid!==viewSid){viewSid=sid;editing=null;delLog=false;pendingDel=null;sel=null;subView();if(!$('trashBox').hidden)subTrash();if(!$('actBox').hidden)subAct();}
@@ -2180,8 +2180,24 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(sndOn&&Date.now()-lastDing>1200){lastDing=Date.now();ding();}
     try{if(NP.vib&&navigator.vibrate)navigator.vibrate(60);}catch(er){}
   }
+  /* los chorros con la misma hora y del mismo autor llegan seguidos (multichorro): se juntan en un solo banner */
+  var NB={},NSEEN={};
   function notifyNew(x){
-    if(x.bulk)return;
+    if(x.bulk)return;if(x._id){if(NSEEN[x._id])return;NSEEN[x._id]=1;}
+    var k=(x.by||'')+'|'+x.ts,b=NB[k]||(NB[k]={xs:[]});b.xs.push(x);clearTimeout(b.t);
+    b.t=setTimeout(function(){delete NB[k];if(b.xs.length>1)notifyMulti(b.xs);else notifyOne(b.xs[0]);},1200);
+  }
+  var MULTI_T=['🎉 ¡MULTICHORRO!','🫗 ¡Ronda para todos!','👯 Chorro en equipo','🚿 ¡Ducha colectiva!','🤝 Brindis sincronizado','🎯 ¡Todos a la vez!','🌊 ¡Oleada de chorros!'];
+  function notifyMulti(xs){
+    var mp0=myPerson(),hasMe=mp0&&xs.some(function(x){return x.pid===mp0.id;});if(NP[hasMe?'mine':'others']===false&&NP.others===false)return;
+    var tot=xs.reduce(function(a,x){return a+(+x.amt||0);},0),n=xs.length,t=MULTI_T[Math.floor(Math.random()*MULTI_T.length)];
+    var lines=xs.map(function(x){var pi=-1;state.people.forEach(function(q,i){if(q.id===x.pid)pi=i;});return '<span style="display:inline-flex;align-items:center;gap:4px;margin:2px 10px 2px 0">'+(pi>=0?'<i class="dot" style="background:'+colorOf(pi)+'"></i>':'')+'<b>'+esc(name(x.pid))+'</b> '+fmt(x.amt)+' ml</span>';}).join('');
+    var by=xs[0].by&&whoName(xs[0].by);
+    bigNote('new','<div class="bn-t">'+t+'</div><div class="bn-m" style="font-size:1.15em">Somos <b>'+n+'</b> · <b>'+fmt(tot)+' ml</b> entre todos <span class="bn-s">a las '+hhmm(xs[0].ts)+'</span></div><div class="bn-m" style="flex-wrap:wrap;display:flex">'+lines+'</div>'+(by?'<div class="bn-s">Lo registró '+esc(by)+'</div>':''));
+    if(!sndOn||Date.now()-lastDing<1200)return;lastDing=Date.now();ding();setTimeout(ding,220);
+    try{if(NP.vib&&navigator.vibrate)navigator.vibrate([60,60,60]);}catch(e){}
+  }
+  function notifyOne(x){
     var mp0=myPerson();if(NP[mp0&&mp0.id===x.pid?'mine':'others']===false)return;
     var nm=name(x.pid);
     var pi=-1;state.people.forEach(function(q,i){if(q.id===x.pid)pi=i;});
