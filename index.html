@@ -1878,7 +1878,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
           Lf.marker(mid,{interactive:false,icon:Lf.divIcon({className:'rArrow',html:'<div style="transform:rotate('+ang+'deg);color:'+col+'">➤</div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);});
         R.order.forEach(function(l,i){if(pm(l).lat2!=null)return;Lf.circleMarker(pts[i],{radius:7,color:'#fff',weight:2,fillColor:isHouse(l)?'#f59e0b':'#3b82f6',fillOpacity:1}).bindTooltip(esc(l),{permanent:true,direction:'top',offset:[0,-6],className:'rLbl'}).addTo(M[cA[i]]);});
         var FB={};ord.forEach(function(c){var P=[];pts.forEach(function(p,i){if(cA[i]===c)P.push(p);});pend.forEach(function(p,i){if(cB[i]===c)P.push(p);});FB[c]=Lf.latLngBounds(P).pad(0.25);M[c].fitBounds(FB[c],{maxZoom:16});
-          if(multi){var ce=FB[c].getCenter();cityOf(ce.lat,ce.lng).then(function(n){var t=$('rpt'+c);if(n&&t)t.textContent='📍 '+n;});}});
+          if(multi){var ce=medoid(pts.filter(function(p,i){return cA[i]===c;}))||FB[c].getCenter();cityOf(ce.lat,ce.lng).then(function(n){var t=$('rpt'+c);if(n&&t)t.textContent='📍 '+n;});}});
         setTimeout(function(){ord.forEach(function(c){try{M[c].invalidateSize();M[c].fitBounds(FB[c],{maxZoom:16});}catch(e){}});},120);
         if(!multi&&R.order.some(function(l){return pm(l).lat2!=null;})){var near=R.order.filter(function(l){return pm(l).lat2==null;}).map(function(l){return pts[ci(l)];}),allP=pts.concat(pend);if(near.length){M[ord[0]].fitBounds(Lf.latLngBounds(near).pad(0.3),{maxZoom:16});tripToggle(M[ord[0]],near,allP,1);}}
         ord.forEach(function(c,j){if(!j)return;var el=$('rconn'+j);if(el)el.innerHTML='<div class="rline"></div><div class="rcl">'+((conn[j]||[]).join('<br>')||'…')+'</div>';});
@@ -3550,13 +3550,13 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
   function renderPlaces2(box){
     var L=placeStatsAll(plData),ed=canWrite&&can('places'),withLoc=L.filter(function(o){return o.meta.lat!=null;});
-    var noLoc=L.filter(function(o){return o.meta.lat==null||!o.meta.type;});
-    var nLoc=noLoc.filter(function(o){return o.meta.lat==null;}).length,nTy=noLoc.filter(function(o){return !o.meta.type;}).length;
+    var noOw=function(o){return o.meta.type==='casa'&&!((o.meta.owners||[]).length);},noLoc=L.filter(function(o){return o.meta.lat==null||!o.meta.type||noOw(o);});
+    var nLoc=noLoc.filter(function(o){return o.meta.lat==null;}).length,nTy=noLoc.filter(function(o){return !o.meta.type;}).length,nOw=noLoc.filter(noOw).length;
     var h=(noLoc.length?'<div class="oddw" style="margin:0 0 12px"><b>⚠️ '+noLoc.length+(noLoc.length===1?' dirección incompleta':' direcciones incompletas')+'</b>'+
-        '<div class="msg" style="margin:2px 0 0">'+[nLoc?nLoc+' sin coordenadas (no salen en los mapas)':'',nTy?nTy+' sin tipo':''].filter(Boolean).join(' · ')+(ed?'. Toca uno para completarlo:':'.')+'</div>'+
-        '<div class="cfgRow" style="margin-top:6px">'+noLoc.map(function(o){var miss=(o.meta.lat==null?'📍':'')+(!o.meta.type?'🏷️':''),t=(o.meta.lat==null?'sin coordenadas':'')+(o.meta.lat==null&&!o.meta.type?' y ':'')+(!o.meta.type?'sin tipo':'');
+        '<div class="msg" style="margin:2px 0 0">'+[nLoc?nLoc+' sin coordenadas (no salen en los mapas)':'',nTy?nTy+' sin tipo':'',nOw?nOw+(nOw===1?' casa sin dueño':' casas sin dueño'):''].filter(Boolean).join(' · ')+(ed?'. Toca uno para completarlo:':'.')+'</div>'+
+        '<div class="cfgRow" style="margin-top:6px">'+noLoc.map(function(o){var miss=(o.meta.lat==null?'📍':'')+(!o.meta.type?'🏷️':'')+(noOw(o)?'👤':''),t=[o.meta.lat==null?'sin coordenadas':'',!o.meta.type?'sin tipo':'',noOw(o)?'casa sin dueño':''].filter(Boolean).join(' y ');
           return ed?'<button class="s" data-plgo="'+esc(o.k)+'" type="button" title="'+t+'">'+esc(o.meta.name||o.name)+' <span style="opacity:.75">'+miss+'</span></button>':'<span class="msg" style="margin:0 6px 0 0" title="'+t+'">'+esc(o.meta.name||o.name)+' '+miss+'</span>';}).join('')+'</div>'+
-        '<div class="msg" style="margin:6px 0 0">📍 = faltan coordenadas · 🏷️ = falta el tipo</div></div>':'')+
+        '<div class="msg" style="margin:6px 0 0">📍 = faltan coordenadas · 🏷️ = falta el tipo · 👤 = casa sin dueño</div></div>':'')+
       '<h2>📍 Lugares</h2><div class="msg">Cada sitio donde ha habido liada, con su ubicación y tipo. Con la ubicación puesta aparecen en el mapa.</div>'+
       '<div class="pltop"><select id="plMetric"><option value="ml"'+(plMetric==='ml'?' selected':'')+'>Mililitros</option><option value="n"'+(plMetric==='n'?' selected':'')+'>Nº de chorros</option><option value="nch"'+(plMetric==='nch'?' selected':'')+'>Nº de visitas</option><option value="h"'+(plMetric==='h'?' selected':'')+'>Horas</option></select><select id="plMode"><option value="circ"'+(plMode==='circ'?' selected':'')+'>Círculos</option><option value="heat"'+(plMode==='heat'?' selected':'')+'>Mapa de calor</option></select><span class="msg" style="margin:0">'+withLoc.length+' de '+L.length+' con ubicación</span></div>'+
       '<div id="plMap"></div>';
@@ -3635,6 +3635,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     D.logs.forEach(function(l){if(eq(l.loc))w.push(db.doc('logs/'+l.id).update({loc:nn}));});
     return Promise.all(w);
   }
+  /* punto «central» de un grupo: el que está más cerca de todos los demás (un sitio lejano no desplaza el nombre de la ciudad) */
+  function medoid(P){var Q=(P||[]).map(function(p){return Array.isArray(p)?{lat:p[0],lng:p[1]}:{lat:p.lat,lng:p.lng};}).filter(function(p){return p.lat!=null;});if(!Q.length)return null;var best=Q[0],bs=1e18;Q.forEach(function(a){var t=0;Q.forEach(function(b){var dy=a.lat-b.lat,dx=(a.lng-b.lng)*Math.cos(a.lat*Math.PI/180);t+=Math.sqrt(dx*dx+dy*dy);});if(t<bs){bs=t;best=a;}});return best;}
   var cityCache={};try{cityCache=JSON.parse(localStorage.getItem('fichajes-cities'))||{};}catch(e){}
   function cityOf(lat,lng){var k=lat.toFixed(2)+','+lng.toFixed(2);if(cityCache[k])return Promise.resolve(cityCache[k]);
     return fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=es&lat='+lat+'&lon='+lng).then(function(r){return r.json();}).then(function(j){var a=(j&&j.address)||{},n=a.city||a.town||a.village||a.municipality||a.county||'';if(n){cityCache[k]=n;try{localStorage.setItem('fichajes-cities',JSON.stringify(cityCache));}catch(e){}}return n;},function(){return '';});}
@@ -3674,7 +3676,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       Object.keys(heat).forEach(function(c){Lf.heatLayer(heat[c],{radius:35,blur:25,maxZoom:15,max:1}).addTo(M[c]);});
       var fit=function(){ord.forEach(function(c){try{M[c].invalidateSize();if(B[c].length)M[c].fitBounds(Lf.latLngBounds(B[c]).pad(0.25),{maxZoom:15});}catch(e){}});};fit();setTimeout(fit,120);
       ord.forEach(function(c,j){if(j){var ce=$('pconn'+j);if(ce)ce.innerHTML='<div class="rline"></div><div class="rcl">'+((conn[j]||[]).join('<br>')||'')+'</div>';}
-        if(multi&&B[c].length){var ctr=Lf.latLngBounds(B[c]).getCenter();cityOf(ctr.lat,ctr.lng).then(function(n){var t=$('ppt'+c);if(t)t.textContent='📍 '+(n||'Zona '+(j+1));});}});
+        if(multi&&B[c].length){var ctr=medoid(B[c])||Lf.latLngBounds(B[c]).getCenter();cityOf(ctr.lat,ctr.lng).then(function(n){var t=$('ppt'+c);if(t)t.textContent='📍 '+(n||'Zona '+(j+1));});}});
     },function(){el.innerHTML='<div class="empty" style="padding:40px 10px">No se pudo cargar el mapa.</div>';});
   }
 
