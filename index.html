@@ -554,9 +554,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   var rtOpen=false,rtDraft=null,renOpen=false,delSessions=[],delPending=null,schOpen=false,schWarn=null,schKey=null;
   var state={people:[],logs:[]},sessions=[],activeSid=null,viewSid=null,follow=true,endPending=false,actives=[],newOpen=false,locOpen=false;
   var aliasMap={};
-  /* identidad de una persona: sin acentos ni mayúsculas, con sus alias, y sin los emojis decorativos («Pol 🔱» = «Pol») */
-  function canonBare(k){return k.replace(/[^\p{L}\p{N}\s'.-]/gu,'').replace(/\s+/g,' ').trim()||k;}
-  function canon(n){var k=nrm(n),a=aliasMap[k]||aliasMap[canonBare(k)];return canonBare(a?nrm(a):k);}
+  function canon(n){var k=nrm(n);return aliasMap[k]?nrm(aliasMap[k]):k;}
   function capOf(sid){var x=sess(sid);return x&&typeof x.cap==='number'&&x.cap>0?x.cap:0;}
   function totOf(pid){var t=0;state.logs.forEach(function(l){if(l.pid===pid)t+=l.amt;});return t;}
   function turnRef(p){var x=sess(viewSid),st=x?x.start:0,t=lastTs(p.id);return Math.max(t||Math.max(p.at||0,st),lastBack(p));}
