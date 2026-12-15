@@ -3660,15 +3660,19 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var nk=plKey(nn),ren=nn!==old; // también si solo cambia una tilde o el apóstrofo (Merce’s → Mercè’s)
       var p0=ren?renamePlaceAll(old,nn):Promise.resolve();
       p0.then(function(){var w=[db.doc('places/'+nk).set(Object.assign({},placesMeta[nk]&&ren?placesMeta[nk]:{},doc))];if(ren&&nk!==o.k&&placesMeta[o.k])w.push(db.doc('places/'+o.k).delete());return Promise.all(w);}).then(function(){
-        placesMeta[nk]=doc;if(ren&&nk!==o.k)delete placesMeta[o.k];plOpen=null;if(ren){plData=null;logAct({act:'locren',from:old,loc:nn,sid:'_'});}else logAct({act:'place',loc:nn,sid:'_'});renderPlaces();say(ren?'Lugar renombrado a '+nn+' en todas las liadas.':'Lugar guardado.');},fail);
+        placesMeta[nk]=doc;if(ren&&nk!==o.k)delete placesMeta[o.k];plOpen=null;if(ren){histStale();try{localStorage.removeItem(LOGC_K+(myId||''));}catch(e){}plData=null;logAct({act:'locren',from:old,loc:nn,sid:'_'});}else logAct({act:'place',loc:nn,sid:'_'});renderPlaces();say(ren?'Lugar renombrado a '+nn+' en todas las liadas.':'Lugar guardado.');},fail);
     };
   }
   function renamePlaceAll(old,nn){
-    var D=plData,eq=function(a){return a&&nrm(a)===nrm(old);},w=[];
-    D.sess.forEach(function(se){var ch={};var tl=locTimeline(se);if(tl.some(function(x){return eq(x.loc);}))ch.locs=tl.map(function(x){return {loc:eq(x.loc)?nn:x.loc,at:x.at};});if(eq(se.loc))ch.loc=nn;if(se.name&&eq(se.name.replace(/^Chill de /,'')))ch.name='Chill de '+nn;if(se.rpath&&se.rpath.split(/ → | \/ /).some(eq))ch.rpath=se.rpath.split(' → ').map(function(st){return st.split(' / ').map(function(x){return eq(x)?nn:x;}).join(' / ');}).join(' → ');if(Object.keys(ch).length)w.push(db.doc('sessions/'+se.id).update(ch));});
-    D.people.forEach(function(p){if((p.moves||[]).some(function(m){return eq(m.loc);}))w.push(db.doc('people/'+p.id).update({moves:p.moves.map(function(m){return eq(m.loc)?{loc:nn,at:m.at}:m;})}));});
-    D.logs.forEach(function(l){if(eq(l.loc))w.push(db.doc('logs/'+l.id).update({loc:nn}));});
-    return Promise.all(w);
+    /* por orden: liadas → movimientos de la gente → chorros. Así, cuando el servidor recalcula el sitio de cada chorro, ya ve el nombre nuevo y no lo devuelve al antiguo */
+    var D=plData,eq=function(a){return a&&nrm(a)===nrm(old);},ws=[],wp=[],wl=[];
+    D.sess.forEach(function(se){var ch={};var tl=locTimeline(se);if(tl.some(function(x){return eq(x.loc);}))ch.locs=tl.map(function(x){return {loc:eq(x.loc)?nn:x.loc,at:x.at};});if(eq(se.loc))ch.loc=nn;if(se.name&&eq(se.name.replace(/^Chill de /,'')))ch.name='Chill de '+nn;if(se.rpath&&se.rpath.split(/ → | \/ /).some(eq))ch.rpath=se.rpath.split(' → ').map(function(st){return st.split(' / ').map(function(x){return eq(x)?nn:x;}).join(' / ');}).join(' → ');if(Object.keys(ch).length)ws.push(function(){return db.doc('sessions/'+se.id).update(ch);});});
+    D.people.forEach(function(p){if((p.moves||[]).some(function(m){return eq(m.loc);}))wp.push(function(){return db.doc('people/'+p.id).update({moves:p.moves.map(function(m){return eq(m.loc)?{loc:nn,at:m.at}:m;})});});});
+    var run=function(L){return Promise.all(L.map(function(f){return f();}));};
+    return run(ws).then(function(){return run(wp);}).then(function(){
+      /* chorros: se leen de nuevo del servidor (la copia local podría tener sitios viejos) */
+      return db.collection('logs').where('loc','==',old).get().then(function(sn){return Promise.all(sn.docs.map(function(d){return d.ref.update({loc:nn});}));},function(){D.logs.forEach(function(l){if(eq(l.loc))wl.push(function(){return db.doc('logs/'+l.id).update({loc:nn});});});return run(wl);});
+    });
   }
   /* punto «central» de un grupo: el que está más cerca de todos los demás (un sitio lejano no desplaza el nombre de la ciudad) */
   function medoid(P){var Q=(P||[]).map(function(p){return Array.isArray(p)?{lat:p[0],lng:p[1]}:{lat:p.lat,lng:p.lng};}).filter(function(p){return p.lat!=null;});if(!Q.length)return null;var best=Q[0],bs=1e18;Q.forEach(function(a){var t=0;Q.forEach(function(b){var dy=a.lat-b.lat,dx=(a.lng-b.lng)*Math.cos(a.lat*Math.PI/180);t+=Math.sqrt(dx*dx+dy*dy);});if(t<bs){bs=t;best=a;}});return best;}

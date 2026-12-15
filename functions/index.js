@@ -289,7 +289,7 @@ async function fixLocs(sid, pid) {
 }
 /* 📍 Repaso único de los sitios de todos los chorros antiguos: se ejecuta solo una vez tras desplegar
    (luego cada hora solo comprueba la marca meta/sitios, 1 lectura) */
-const SITIOS_V = 1;
+const SITIOS_V = 2; // 2: repasar otra vez tras renombrar sitios
 exports.revisaSitios = onSchedule({ schedule: 'every 60 minutes', region: REGION, timeZone: 'Europe/Madrid', retryCount: 0, timeoutSeconds: 540, memory: '512MiB' }, async () => {
   const mk = await db.doc('meta/sitios').get();
   if (mk.exists && (mk.data().v || 0) >= SITIOS_V) return;
