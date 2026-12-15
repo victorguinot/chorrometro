@@ -3631,7 +3631,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         return Promise.all(w.map(function(z){return z[0].update(z[1]);})).then(function(){return placesMeta[o.k]?db.doc('places/'+o.k).delete():null;}).then(function(){return w.length;});
       }).then(function(n){delete placesMeta[o.k];plOpen=null;plData=null;HIST=null;logAct({act:'place',loc:old+' (quitado)',sid:'_'});say('«'+old+'» quitado'+(n?' de '+n+' recorrido'+(n===1?'':'s'):'')+'.');renderPlaces();},function(e){$('plMsg').textContent=(e&&e.userMsg)||('No se pudo: '+(e&&e.message||e));});};
     $('plSave').onclick=function(){
-      var nn=$('plN').value.trim().replace(/\s+/g,' '),old=m.name||o.name,tp=$('plT').value||null,doc={name:nn,type:tp,lat:cur.lat,lng:cur.lng,addr:cur.addr||null,lat2:tp==='transp'?cur2.lat:null,lng2:tp==='transp'?cur2.lng:null,addr2:tp==='transp'?(cur2.addr||null):null,owners:(tp===null||tp==='casa')&&!owSel._auto?owSel.slice():null,at:Date.now()};
+      var nn=$('plN').value.trim().replace(/\s+/g,' '),old=m.name||o.name,tp=$('plT').value||null,doc={name:nn,type:tp,lat:cur.lat,lng:cur.lng,addr:cur.addr||null,lat2:tp==='transp'?cur2.lat:null,lng2:tp==='transp'?cur2.lng:null,addr2:tp==='transp'?(cur2.addr||null):null,owners:(tp===null||tp==='casa')&&(!owSel._auto||(nn!==(m.name||o.name)&&owSel.length))?owSel.slice():null,at:Date.now()}; // al renombrar, el dueño adivinado por el nombre antiguo se guarda para no perderlo
       if(!nn){$('plMsg').textContent='Pon un nombre.';return;}
       $('plMsg').textContent='Guardando…';
       var nk=plKey(nn),ren=nn!==old; // también si solo cambia una tilde o el apóstrofo (Merce’s → Mercè’s)
