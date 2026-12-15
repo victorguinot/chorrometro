@@ -871,20 +871,15 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       return Promise.all(ps);
     }).then(function(){logAct({act:'pren',from:old,pname:nn,all:true});if(myPick&&canon(myPick)===ko){myPick=nn;try{localStorage.setItem('fichajes-me',nn);}catch(e){}}known=null;HIST=null;renderPeople();});
   }
-  function renamePerson(){
+  function renamePerson(all){
     var p=null;state.people.forEach(function(x){if(x.id===pnEdit)p=x;});if(!p||!canRen(p))return;
-    var nn=$('pnIn').value.trim().replace(/\s+/g,' '),old=p.name,all=$('pnAll').checked;
+    var nn=$('pnIn').value.trim().replace(/\s+/g,' '),old=p.name;all=!!all;
     if(!nn){say('Escribe el nombre.');return;}if(nn===old){pnEdit=null;renderPeople();return;}
     var dupe=null;state.people.forEach(function(x){if(x.id!==p.id&&canon(x.name)===canon(nn))dupe=x;});
     if(dupe){if(!isOwner&&db){say(nn+' ya está en esta liada. Pide al organizador que los fusione.');return;}pnMerge={from:p.id,to:dupe.id};renderPeople();return;}
     if(!db){p.name=nn;saveLocal();pnEdit=null;onData();return;}
-    var ko=canon(old),job=all?db.collection('people').limit(1000).get().then(function(s){return Promise.all(s.docs.filter(function(d){var x=d.data();return x.name&&canon(x.name)===ko;}).map(function(d){return db.doc('people/'+d.id).update({name:nn});}));}):db.doc('people/'+p.id).update({name:nn});
-    job.then(function(){
-      var ps=[];
-      if(all){var oc=colMap[nrm(old)];if(typeof oc==='number'&&typeof colMap[nrm(nn)]!=='number'){var u={};for(var ck in colMap)u[ck]=colMap[ck];u[nrm(nn)]=oc;colMap[nrm(nn)]=oc;ps.push(db.doc('colors/map').set(u).catch(function(){}));}
-        Object.keys(acctMap).forEach(function(id){if(canon(acctMap[id])===ko)ps.push(db.doc('accounts/'+id).update({name:nn}).catch(function(){}));});}
-      return Promise.all(ps);
-    }).then(function(){logAct({act:'pren',from:old,pname:nn,all:all});if(myPick&&canon(myPick)===ko){myPick=nn;try{localStorage.setItem('fichajes-me',nn);}catch(e){}}known=null;pnEdit=null;renderPeople();say('Nombre corregido: '+old+' → '+nn+(all?' en todas las liadas.':' en esta liada.'));},fail);
+    var ko=canon(old),job=all?renameGlobal(old,nn):db.doc('people/'+p.id).update({name:nn});
+    job.then(function(){logAct({act:'pren',from:old,pname:nn,all:all});if(myPick&&canon(myPick)===ko){myPick=nn;try{localStorage.setItem('fichajes-me',nn);}catch(e){}}known=null;HIST=null;pnEdit=null;renderPeople();say('Nombre corregido: '+old+' → '+nn+(all?' en todo su historial.':' solo en esta liada.'));},function(e){if(e&&e.userMsg)say(e.userMsg);else fail(e);});
   }
   function renameLoc(){
     var se=sess(viewSid);if(!se||!isActive(se.id)||!isOwner)return;
@@ -1393,7 +1388,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var nIn=plSorted.filter(function(x){return !x.gone;}).length,nOut=plSorted.length-nIn,hdIn=false,hdOut=false;
     el.innerHTML=plSorted.map(function(x){var w=pendingDel===x.id,nAw=(x.away||[]).length;var sv=sv0,spl=multi&&!x.gone&&presentAt(x,sv,Date.now());
       var hd='';if(!x.gone&&!hdIn&&nOut){hdIn=true;hd='<div class="psec in">🟢 En la liada · '+nIn+'</div>';}if(x.gone&&!hdOut){hdOut=true;hd='<div class="psec out">🚪 Se fueron · '+nOut+'</div>';}
-      return hd+'<div class="row prow '+(x.gone?'p-out':'p-in')+'"><span class="pnm'+(x.gone?' gone':'')+'">'+esc(x.name)+hostMark(x.name)+(spl?' <span class="pchip">📍'+esc(plocAt(x,sv,Date.now()))+'</span>':'')+(!x.gone?gpsBadge(x,sv,Date.now()):'')+(x.gone?' <span class="msg">· se fue a las '+hD(x.gone)+'</span>':(nAw?' <span class="msg">· '+nAw+' ausencia'+(nAw===1?'':'s')+'</span>':''))+'</span><span class="pbt">'+(ce?'<button class="s" data-recp="'+x.id+'" title="Llegada, sitios, ausencias y salida">🕓 Horas y sitios</button>':'')+(canRen(x)?'<button class="s" data-pn="'+x.id+'" title="Corregir el nombre">✎</button>':'')+'<button class="s" data-gone="'+x.id+'">'+(x.gone?'Ha vuelto':'Se ha ido')+'</button>'+((isOwner||!db)?'<button class="s'+(w?' w':'')+'" data-del="'+x.id+'">'+(w?'¿Borrar con sus chorros?':'Quitar')+'</button>':'')+'</span></div>'+(pnEdit===x.id&&pnMerge&&pnMerge.from===x.id?'<div class="rtrow" style="margin:0 0 8px"><span class="msg" style="margin:0">'+esc(name(pnMerge.to))+' ya está en esta liada. ¿Es la misma persona?</span><button class="go" data-pnmerge="1">Fusionar: pasar sus '+state.logs.filter(function(l){return l.pid===x.id;}).length+' chorros a '+esc(name(pnMerge.to))+'</button><button class="s" data-pncancel="1">Cancelar</button></div>':'')+(pnEdit===x.id&&!pnMerge?'<div class="rtrow" style="margin:0 0 8px"><input id="pnIn" maxlength="40" value="'+esc(x.name)+'" aria-label="Nombre corregido"><label class="msg" style="margin:0;display:flex;gap:4px;align-items:center"><input type="checkbox" id="pnAll" checked style="width:auto"> en todas las liadas</label><button class="go" data-pnsave="1">Guardar</button><button class="s" data-pncancel="1">Cancelar</button></div>':'')+(tEdit===x.id&&tDraft?timesHtml(x):'');}).join('');
+      return hd+'<div class="row prow '+(x.gone?'p-out':'p-in')+'"><span class="pnm'+(x.gone?' gone':'')+'">'+esc(x.name)+hostMark(x.name)+(spl?' <span class="pchip">📍'+esc(plocAt(x,sv,Date.now()))+'</span>':'')+(!x.gone?gpsBadge(x,sv,Date.now()):'')+(x.gone?' <span class="msg">· se fue a las '+hD(x.gone)+'</span>':(nAw?' <span class="msg">· '+nAw+' ausencia'+(nAw===1?'':'s')+'</span>':''))+'</span><span class="pbt">'+(ce?'<button class="s" data-recp="'+x.id+'" title="Llegada, sitios, ausencias y salida">🕓 Horas y sitios</button>':'')+(canRen(x)?'<button class="s" data-pn="'+x.id+'" title="Corregir el nombre">✎</button>':'')+'<button class="s" data-gone="'+x.id+'">'+(x.gone?'Ha vuelto':'Se ha ido')+'</button>'+((isOwner||!db)?'<button class="s'+(w?' w':'')+'" data-del="'+x.id+'">'+(w?'¿Borrar con sus chorros?':'Quitar')+'</button>':'')+'</span></div>'+(pnEdit===x.id&&pnMerge&&pnMerge.from===x.id?'<div class="rtrow" style="margin:0 0 8px"><span class="msg" style="margin:0">'+esc(name(pnMerge.to))+' ya está en esta liada. ¿Es la misma persona?</span><button class="go" data-pnmerge="1">Fusionar: pasar sus '+state.logs.filter(function(l){return l.pid===x.id;}).length+' chorros a '+esc(name(pnMerge.to))+'</button><button class="s" data-pncancel="1">Cancelar</button></div>':'')+(pnEdit===x.id&&!pnMerge?'<div class="rtrow" style="margin:0 0 8px"><input id="pnIn" maxlength="40" value="'+esc(x.name)+'" aria-label="Nombre corregido"><div class="msg" style="margin:0;width:100%">¿Dónde cambias el nombre?</div><button class="go" data-pnsave="here" type="button">Solo en esta liada</button><button class="go" data-pnsave="all" type="button" title="Cambia el nombre de esta persona en todas las liadas en las que ha estado">En todo su historial</button><button class="s" data-pncancel="1" type="button">Cancelar</button></div>':'')+(tEdit===x.id&&tDraft?timesHtml(x):'');}).join('');
     el.querySelectorAll('[data-sk]').forEach(function(inp){var h=function(){var k=this.dataset.sk,x=tDraft.segs[+this.dataset.si];if(!x)return;if(k==='loc')x.loc=this.value;else{var v=this.value?new Date(this.value).getTime():null;if(this.value&&isNaN(v))return;if(k==='f'&&v)x.f=v;if(k==='t')x.t=v;}tDraft.err='';};inp.oninput=h;inp.onchange=h;});
     el.querySelectorAll('[data-tk]').forEach(function(inp){inp.onchange=function(){var v=new Date(this.value).getTime();if(isNaN(v))return;var k=this.dataset.tk;if(k==='at')tDraft.at=v;else if(k==='gone')tDraft.gone=v;else tDraft.away[+this.dataset.ti][k]=v;tDraft.err='';};});
   }
@@ -2266,7 +2261,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(t.dataset.pn){pnMerge=null;pnEdit=pnEdit===t.dataset.pn?null:t.dataset.pn;renderPeople();if(pnEdit&&$('pnIn'))$('pnIn').select();return;}
     if(t.dataset.pncancel){pnEdit=null;pnMerge=null;renderPeople();return;}
     if(t.dataset.pnmerge&&pnMerge){var mg=pnMerge;t.disabled=true;mergePeople(mg.from,mg.to).then(function(){pnMerge=null;pnEdit=null;sel=mg.to;say('Fusionado con '+name(mg.to)+'.');renderPeople();},fail);return;}
-    if(t.dataset.pnsave){renamePerson();return;}
+    if(t.dataset.pnsave){renamePerson(t.dataset.pnsave==='all');return;}
     if(t.dataset.gone){
       if(!canSay('people')||!canAct())return;
       var gp=null;state.people.forEach(function(x){if(x.id===t.dataset.gone)gp=x;});if(!gp)return;
