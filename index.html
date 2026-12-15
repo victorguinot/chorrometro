@@ -3551,7 +3551,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     D.people.forEach(function(p){(p.moves||[]).forEach(function(m){var o=g(m.loc);if(o&&S[p.sid]){o.ch[p.sid]=1;o.last=Math.max(o.last,m.at);}});});
     D.logs.forEach(function(l){var se=S[l.sid],p=pid[l.pid];if(!se)return;var o=g(l.loc||plocAt(p,se,l.ts));if(!o)return;o.ml+=l.amt;o.n++;o.ch[l.sid]=1;if(p)o.pp[canon(p.name)]=1;});
     Object.keys(placesMeta).forEach(function(k){var m=placesMeta[k];if(!out[k]&&m.name)g(m.name);});
-    return Object.keys(out).map(function(k){var o=out[k];o.nch=Object.keys(o.ch).length;o.npp=Object.keys(o.pp).length;o.meta=placesMeta[k]||{};return o;}).sort(function(a,b){return b.ml-a.ml||b.nch-a.nch;});
+    /* cada uno solo ve los sitios en los que ha estado (el organizador, todos) */
+    var been=null;if(db&&!isOwner){been={};var me=canon(myAcct||myPick||'');if(me)D.people.forEach(function(p){var se=S[p.sid];if(!se||!p.name||canon(p.name)!==me)return;
+        var ls=(LB[p.id]||[]).slice().sort(function(x,y){return x.ts-y.ts;}),a=Math.max(arrOf(p,ls,se),se.start),b=depOf(p,ls,se);
+        if(b>a)pSegs(p,se,a,b).forEach(function(q){if(q.loc)been[plKey(q.loc)]=1;});(p.moves||[]).forEach(function(m){if(m.loc)been[plKey(m.loc)]=1;});
+        ls.forEach(function(l){var ln=l.loc||plocAt(p,se,l.ts);if(ln)been[plKey(ln)]=1;});});}
+    return Object.keys(out).filter(function(k){return !been||been[k];}).map(function(k){var o=out[k];o.nch=Object.keys(o.ch).length;o.npp=Object.keys(o.pp).length;o.meta=placesMeta[k]||{};return o;}).sort(function(a,b){return b.ml-a.ml||b.nch-a.nch;});
   }
   var plBg=false;
   function renderPlaces(){
