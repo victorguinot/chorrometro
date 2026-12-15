@@ -191,7 +191,8 @@
   var userNs = {
     isOwner: function () { return ready.then(function () { return member.role === 'owner'; }); },
     canEdit: function () { return ready.then(function () { return member.role === 'owner'; }); },
-    can: function (n) { return ready.then(function () { return n === 'data.write' ? (member.role === 'owner' || member.role === 'colab') : null; }); },
+    can: function (n) { return ready.then(function () { return n === 'data.write' ? (member.role === 'owner' || member.role === 'coord' || member.role === 'colab') : null; }); },
+    role: function () { return ready.then(function () { return member.role || 'viewer'; }); },
     id: function () { return ready.then(function () { return me.uid; }); },
     me: function () { return ready.then(function () { return { id: me.uid, name: me.displayName || '', isMe: true }; }); },
     members: function () { return ready.then(function () { if (member.role !== 'owner') return null; var o = {}; Object.keys(members).forEach(function (k) { var x = members[k]; o[k] = { name: x.name || '', email: x.email || '', role: x.status === 'approved' ? (x.role || 'viewer') : x.status, at: x.at || 0 }; }); return o; }); },
@@ -242,7 +243,7 @@
     function row(i) {
       var x = members[i], h = '<div class="mr"><div class="nm"><b>' + esc(x.name) + '</b>' + (i === me.uid ? ' (tú)' : '') + '<div class="em">' + esc(x.email) + '</div></div><div class="ctl">';
       if (x.status === 'pending') h += '<select data-r="' + i + '"><option value="colab">Colaborador</option><option value="viewer">Solo lectura</option></select><button class="go" data-ok="' + i + '">Aceptar</button><button class="s" data-no="' + i + '">Rechazar</button>';
-      else if (x.status === 'approved' && x.role !== 'owner') h += '<select data-role="' + i + '">' + ['colab', 'viewer'].map(function (r) { return '<option value="' + r + '"' + (x.role === r ? ' selected' : '') + '>' + ROLES[r] + '</option>'; }).join('') + '</select><button class="s" data-no="' + i + '">Quitar acceso</button>';
+      else if (x.status === 'approved' && x.role !== 'owner') h += '<select data-role="' + i + '">' + ['coord', 'colab', 'viewer'].map(function (r) { return '<option value="' + r + '"' + (x.role === r ? ' selected' : '') + '>' + ROLES[r] + '</option>'; }).join('') + '</select><button class="s" data-no="' + i + '">Quitar acceso</button>';
       else if (x.status === 'approved') h += '<span class="em">Organizador</span>';
       else h += '<button class="s" data-ok="' + i + '">Volver a dar acceso</button><button class="s" data-del="' + i + '">Borrar</button>';
       return h + '</div></div>';
@@ -254,7 +255,7 @@
     box.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { memLog('borró', b.dataset.del); fs.doc('members/' + b.dataset.del).delete(); }; });
     box.querySelectorAll('[data-role]').forEach(function (s) { s.onchange = function () { memLog('cambió el rol a ' + (ROLES[s.value] || s.value), s.dataset.role); fs.doc('members/' + s.dataset.role).update({ role: s.value }); }; });
   }
-  var ROLES = { owner: 'Organizador', colab: 'Colaborador', viewer: 'Solo lectura' };
+  var ROLES = { owner: 'Organizador', coord: 'Coordinador', colab: 'Colaborador', viewer: 'Solo lectura' };
   function renderMembers() {
     var inl = document.getElementById('memInline'), box = document.querySelector('#memModal .mc') || inl; if (!box) return;
     if (box === inl) return renderInline(inl);
@@ -263,7 +264,7 @@
     function row(i) {
       var x = members[i], h = '<div class="mr"><div class="nm"><b>' + esc(x.name) + '</b>' + (i === me.uid ? ' (tú)' : '') + '<div class="em">' + esc(x.email) + '</div></div><div class="ctl">';
       if (x.status === 'pending') h += '<select data-r="' + i + '"><option value="colab">Colaborador</option><option value="viewer">Solo lectura</option></select><button class="go" data-ok="' + i + '">Aceptar</button><button class="s" data-no="' + i + '">Rechazar</button>';
-      else if (x.status === 'approved' && x.role !== 'owner') h += '<select data-role="' + i + '">' + ['colab', 'viewer'].map(function (r) { return '<option value="' + r + '"' + (x.role === r ? ' selected' : '') + '>' + ROLES[r] + '</option>'; }).join('') + '</select><button class="s" data-no="' + i + '">Quitar acceso</button>';
+      else if (x.status === 'approved' && x.role !== 'owner') h += '<select data-role="' + i + '">' + ['coord', 'colab', 'viewer'].map(function (r) { return '<option value="' + r + '"' + (x.role === r ? ' selected' : '') + '>' + ROLES[r] + '</option>'; }).join('') + '</select><button class="s" data-no="' + i + '">Quitar acceso</button>';
       else if (x.status === 'approved') h += '<span class="em">Organizador</span>';
       else h += '<button class="s" data-ok="' + i + '">Volver a dar acceso</button><button class="s" data-del="' + i + '">Borrar</button>';
       return h + '</div></div>';

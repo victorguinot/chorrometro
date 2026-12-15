@@ -111,6 +111,10 @@ exports.prueba = onDocumentWritten({ document: 'push/{uid}', region: REGION }, a
   await send(ev.params.uid, a.tokens || [], { title: '🔔 Prueba del Chorrómetro', body: 'Las notificaciones funcionan en este móvil 💧', tag: 'prueba' });
 });
 
+/* ✏️ Colaboradores: solo ven cada liada hasta que se van */
+async function colabRoles() { const o = {}; (await db.collection('members').get()).docs.forEach((d) => { o[d.id] = d.data().role || ''; }); return o; }
+function leftBefore(rows, end) { return rows.length > 0 && rows.every((q) => q.gone) && Math.max(...rows.map((q) => q.gone)) < (end || Date.now()) - 60000; }
+
 /* Al finalizar una liada: resumen a cada participante con notificaciones activadas */
 const { onDocumentUpdated } = require('firebase-functions/v2/firestore');
 exports.resumen = onDocumentUpdated({ document: 'sessions/{sid}', region: REGION }, async (ev) => {
@@ -121,12 +125,14 @@ exports.resumen = onDocumentUpdated({ document: 'sessions/{sid}', region: REGION
     db.collection('push').get(), db.collection('accounts').get(), db.doc('aliases/map').get()]);
   const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
   const acc = {}; accSnap.docs.forEach((d) => { if (d.data().name) acc[d.id] = d.data().name; });
+  const roles = await colabRoles();
   const people = pSnap.docs.map((d) => ({ id: d.id, ...d.data() })), logs = lSnap.docs.map((d) => d.data());
   const title = await liadaTitle(a);
   let totMl = 0; logs.forEach((l) => { totMl += l.amt || 0; });
   for (const d of pushSnap.docs) {
     const x = d.data(); if (!(x.tokens || []).length || x.resumen === false || !acc[d.id]) continue;
     const k = canon(acc[d.id]); const p = people.find((q) => q.name && canon(q.name) === k); if (!p) continue;
+    if (roles[d.id] === 'colab' && leftBefore(people.filter((q) => q.name && canon(q.name) === k), a.end)) continue; // ✏️ colaborador que se fue antes: no sabe cuándo acaba
     const mine = logs.filter((l) => l.pid === p.id); const ml = mine.reduce((s, l) => s + (l.amt || 0), 0);
     const hh = Math.max(0, ((p.gone || a.end) - Math.max(p.at || a.start, a.start)) / 3600000);
     const f = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
@@ -144,6 +150,7 @@ exports.manana = onSchedule({ schedule: '0 11 * * *', region: REGION, timeZone: 
   const [pushSnap, accSnap, alSnap] = await Promise.all([db.collection('push').get(), db.collection('accounts').get(), db.doc('aliases/map').get()]);
   const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
   const acc = {}; accSnap.docs.forEach((d) => { if (d.data().name) acc[d.id] = d.data().name; });
+  const roles = await colabRoles();
   const f = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
   for (const sd of todo) {
     const sid = sd.id, S = sd.data();
@@ -158,6 +165,7 @@ exports.manana = onSchedule({ schedule: '0 11 * * *', region: REGION, timeZone: 
     for (const d of pushSnap.docs) {
       const x = d.data(); if (!(x.tokens || []).length || x.manana === false || !acc[d.id]) continue;
       const k = canon(acc[d.id]), pos = rk.findIndex((r) => r.k === k); if (pos < 0 && !people.some((p) => p.name && canon(p.name) === k)) continue;
+      if (roles[d.id] === 'colab' && leftBefore(people.filter((p) => p.name && canon(p.name) === k), S.end)) continue;
       const yo = pos >= 0 ? ' Tú: ' + f(rk[pos].ml) + ' ml (' + (pos + 1) + 'º de ' + rk.length + ').' : '';
       await send(d.id, x.tokens, { title: '☀️ Resumen de ' + ayer + ' · ' + title, body: f(tot) + ' ml entre ' + rk.length + '. ' + podio + '.' + yo + ' Toca para ver la imagen y mandarla al grupo.', tag: 'manana-' + sid, url: URL + '?resumen=' + sid });
     }
@@ -325,7 +333,8 @@ exports.proximo = onRequest({ region: REGION, invoker: 'public', cors: true, max
   const w = await db.doc('widget/' + k).get();
   if (!w.exists) { res.status(404).json({ error: 'enlace no válido' }); return; }
   const uid = w.data().uid;
-  const [acc, pu, st, alSnap, ses] = await Promise.all([db.doc('accounts/' + uid).get(), db.doc('push/' + uid).get(), db.doc('meta/settings').get(), db.doc('aliases/map').get(), db.collection('sessions').where('end', '==', null).get()]);
+  const [acc, pu, st, alSnap, ses, mem] = await Promise.all([db.doc('accounts/' + uid).get(), db.doc('push/' + uid).get(), db.doc('meta/settings').get(), db.doc('aliases/map').get(), db.collection('sessions').where('end', '==', null).get(), db.doc('members/' + uid).get()]);
+  const isColab = mem.exists && mem.data().role === 'colab';
   const me = acc.exists ? acc.data().name : '';
   if (!me) { res.json({ active: false, msg: 'Vincula tu cuenta a tu nombre («Soy yo»)' }); return; }
   const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const x = nrm(n); return al[x] ? nrm(al[x]) : x; };
@@ -345,9 +354,9 @@ exports.proximo = onRequest({ region: REGION, invoker: 'public', cors: true, max
     const sitios = Object.values(g).sort((a, b) => b.names.length - a.names.length).map((x) => ({ loc: x.loc, names: x.names.sort((a, b) => a.localeCompare(b, 'es')) }));
     const liada = await liadaTitle(S);
     const pid = Object.keys(L.p || {}).find((id) => canon(L.p[id].name) === canon(me));
-    if (!pid) { if (!fallback) fallback = { active: false, name: me, msg: 'No estás en esta liada', liada, sitios, now }; continue; }
+    if (!pid) { if (!fallback) fallback = { active: false, name: me, msg: 'No estás en esta liada', liada, sitios: isColab ? [] : sitios, now }; continue; }
     const p = L.p[pid];
-    if (p.gone) { res.json({ active: false, name: me, msg: 'Ya te fuiste de la liada', liada, sitios, now }); return; }
+    if (p.gone) { res.json({ active: false, name: me, msg: 'Ya te fuiste de la liada', liada, sitios: isColab ? [] : sitios, now }); return; }
     const back = Math.max(0, ...(p.away || []).map((a) => a.t || 0));
     const last = (L.l || {})[pid] || 0;
     const ref = Math.max(last || Math.max(p.at || 0, S.start || 0), back);
@@ -372,7 +381,7 @@ exports.anotar = onRequest({ region: REGION, invoker: 'public', cors: true, maxI
   amt = Math.round(amt * 4) / 4;
   const [mem, acc, pu, st, alSnap, ses] = await Promise.all([db.doc('members/' + uid).get(), db.doc('accounts/' + uid).get(), db.doc('push/' + uid).get(), db.doc('meta/settings').get(), db.doc('aliases/map').get(), db.collection('sessions').where('end', '==', null).get()]);
   const M = mem.exists ? mem.data() : {};
-  if (M.status !== 'approved' || !(M.role === 'owner' || M.role === 'colab')) return out({ ok: false, msg: 'Tu cuenta no tiene permiso para apuntar' }, 403);
+  if (M.status !== 'approved' || !(M.role === 'owner' || M.role === 'coord' || M.role === 'colab')) return out({ ok: false, msg: 'Tu cuenta no tiene permiso para apuntar' }, 403);
   const me = acc.exists ? acc.data().name : '';
   if (!me) return out({ ok: false, msg: 'Vincula tu cuenta a tu nombre en la app («Soy yo»)' });
   const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const x = nrm(n); return al[x] ? nrm(al[x]) : x; };

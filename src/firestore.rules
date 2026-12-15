@@ -6,7 +6,7 @@ service cloud.firestore {
     function isMember() { return signed() && exists(memRef()) && get(memRef()).data.status == 'approved'; }
     function role() { return get(memRef()).data.role; }
     function isOwner() { return isMember() && role() == 'owner'; }
-    function canWrite() { return isMember() && (role() == 'owner' || role() == 'colab'); }
+    function canWrite() { return isMember() && (role() == 'owner' || role() == 'coord' || role() == 'colab'); }
     function noOwnerYet() { return !exists(/databases/$(database)/documents/meta/owner); }
 
     // Solicitudes y miembros: cada uno crea su propia solicitud; solo el organizador aprueba
