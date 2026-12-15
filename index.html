@@ -2713,6 +2713,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         (top&&top.b[top.pk]?'<div class="msg">🏆 La hora más intensa: <b>'+esc(sTitle(top.x.se))+'</b>, '+fmt(top.b[top.pk])+' ml entre la hora '+top.pk+' y la '+(top.pk+1)+' ('+hhmm(top.x.se.start+top.pk*3600000)+'–'+hhmm(top.x.se.start+(top.pk+1)*3600000)+').</div>':'')
       :'<div class="empty">Elige alguna liada.</div>');
   }
+  /* los tipos y dueños de los sitios hacen falta en estadísticas (anfitriones) aunque no se haya abierto Lugares */
+  function ensurePlaces(){if(!db||Object.keys(placesMeta).length)return Promise.resolve();return db.collection('places').get().then(function(r){if(!Object.keys(placesMeta).length)r.docs.forEach(function(d){placesMeta[d.id]=d.data();});},function(){});}
   var statsKeepY=null;
   function renderStats(){
     var box=$('statsBox');if(statsKeepY===null)box.innerHTML='<div class="stats"><div class="empty">Calculando…</div></div>';else box.style.minHeight=box.offsetHeight+'px';
@@ -2720,6 +2722,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var load=db?Promise.all([stTr('chorros',fetchAllLogs()),stTr('personas',db.collection('people').limit(1000).get()),stTr('liadas',db.collection('sessions').orderBy('start','desc').limit(500).get())]).then(function(r){
       return {logs:r[0],people:r[1].docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone,sid:x.sid,col:x.col,away:x.away||[],moves:x.moves||[]};}),sess:r[2].docs.filter(function(d){return !d.data().deleted;}).map(function(d){var x=d.data();return {id:d.id,name:x.name,title:x.title||null,loc:x.loc,locs:x.locs||null,rpath:x.rpath||null,start:x.start,end:x.end,cap:x.cap||0};})};
     }).then(visibleOnly):Promise.resolve({logs:state.logs.map(function(l){return {pid:l.pid,ts:l.ts,amt:l.amt,sid:'local'};}),people:state.people.map(function(p){return {id:p.id,name:p.name,at:p.at,gone:p.gone,sid:'local'};}),sess:[{id:'local',name:'Local',start:Math.min.apply(null,state.logs.map(function(l){return l.ts;}).concat([Date.now()])),end:null}]});
+    load=load.then(function(D){return ensurePlaces().then(function(){return D;});});
     load.then(function(D){
       var now=Date.now(),H=3600000,S={},P={},pById={};
       D.sess.forEach(function(se){S[se.id]={se:se,ml:0,n:0,pp:{},people:0};});
@@ -2801,8 +2804,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       }
       h+=cmpSection(ev,D);
       /* ranking de anfitriones */
-      var HO={};ev.forEach(function(sv){var tl=locTimeline(sv.se);tl.forEach(function(seg,j){var to=j+1<tl.length?tl[j+1].at:Infinity,hs=Object.keys(P).filter(function(k){return isHostOf(seg.loc,k);}).sort();if(!hs.length)return;var key=hs.join('|'),o=HO[key]||(HO[key]={hs:hs,names:hs.map(function(k){return P[k].name;}),ch:{},ml:0,n:0,g:{}});o.ch[sv.se.id]=1;
-        D.logs.forEach(function(l){if(l.sid===sv.se.id&&l.ts>=seg.at-60000&&l.ts<to&&pById[l.pid]&&(!l.loc||nrm(l.loc)===nrm(seg.loc))){o.ml+=l.amt;o.n++;var gk=canon(pById[l.pid].name);if(hs.indexOf(gk)<0)o.g[gk]=1;}});});});
+      /* cada chorro cuenta para el anfitrión de la casa donde se tomó (dueños de Lugares o, si no, quien se llama como el sitio); también cuando el grupo se separa */
+      var HO={},hsC={};function hostsOf(loc){var kk=nrm(loc);if(kk in hsC)return hsC[kk];var om=placesMeta[plKey(loc)]||null,r=[];
+          if(om&&Array.isArray(om.owners)&&om.owners.length)r=om.owners.map(function(n){return {k:canon(n),n:P[canon(n)]?P[canon(n)].name:n};});
+          else if(!(om&&om.type&&om.type!=='casa'))r=Object.keys(P).filter(function(k){return isHostOf(loc,k);}).map(function(k){return {k:k,n:P[k].name};});
+          r.sort(function(a,b){return a.k<b.k?-1:1;});return (hsC[kk]=r);}
+      function hoGet(hs){var key=hs.map(function(x){return x.k;}).join('|');return HO[key]||(HO[key]={hs:hs.map(function(x){return x.k;}),names:hs.map(function(x){return x.n;}),ch:{},ml:0,n:0,g:{}});}
+      ev.forEach(function(sv){locTimeline(sv.se).forEach(function(seg){var hs=seg.loc?hostsOf(seg.loc):[];if(hs.length)hoGet(hs).ch[sv.se.id]=1;});});
+      D.logs.forEach(function(l){var sv=S[l.sid],pp=pById[l.pid];if(!sv||!pp)return;var ln=l.loc||plocAt(pp,sv.se,l.ts);if(!ln)return;var hs=hostsOf(ln);if(!hs.length)return;var o=hoGet(hs);o.ml+=l.amt;o.n++;o.ch[l.sid]=1;var gk=canon(pp.name);if(o.hs.indexOf(gk)<0)o.g[gk]=1;});
       var hl=Object.keys(HO).map(function(k){var o=HO[k];o.nch=Object.keys(o.ch).length;o.ng=Object.keys(o.g).length;return o;}).sort(function(a,b){return (b.nch-a.nch)||(b.ml-a.ml);});
       if(hl.length)h+='<h3>🏠 Anfitriones</h3><div class="scroll"><table class="sumt"><thead><tr><th>Anfitrión</th><th class="n">Liadas</th><th class="n">ml en su casa</th><th class="n">Chorros</th><th class="n">Invitados</th></tr></thead><tbody>'+hl.map(function(o,i){return '<tr><td class="name"><span class="rk">'+(i+1)+'.</span>'+o.names.map(function(nm){return '<span data-pcard="'+esc(nm)+'">'+esc(nm)+'</span>';}).join(' y ')+'</td><td class="n">'+o.nch+'</td><td class="n">'+fmt(o.ml)+'</td><td class="n">'+o.n+'</td><td class="n">'+o.ng+'</td></tr>';}).join('')+'</tbody></table></div>';
       /* por ubicacion */
