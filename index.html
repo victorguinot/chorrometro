@@ -490,7 +490,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 <h3>🛡️ Permisos</h3><div class="msg">Qué pestañas ven y qué pueden hacer los colaboradores y los de solo lectura. Tú siempre lo ves y lo puedes todo.</div><div id="permBox"></div>
 
 <h3>💾 Datos</h3><div class="msg">Descarga una copia con todas las liadas, personas y chorros. Además se guarda una copia automática cada noche a las 4:00 (consola de Firebase → Storage → <code>backups/</code>, se guardan 45 días).</div><div class="cfgRow" id="cfgData"></div><div id="cfgImp"></div>
-<h3>👁️ Vista</h3><div class="msg">Mira la app como la ve un colaborador.</div><div class="cfgRow" id="cfgView"></div></div>
+<h3>👁️ Vista</h3><div class="msg">Mira la app como la ve cada rol. «Colaborador que ya se fue» simula que saliste de la liada en curso hace 1 hora: verás solo lo que verías hasta entonces.</div><div class="cfgRow" id="cfgView"></div></div>
 <h3>🚪 Cuenta</h3><div class="cfgRow" id="cfgAcc"></div>
 </div></div><div id="histBox" hidden></div><div id="trashBox" hidden></div><div id="actBox" hidden></div></div>
   <div class="grid" id="mainGrid">
@@ -513,7 +513,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
     <section id="chillSec">
       <h2>Chorros de la liada</h2>
       <div id="sbar" class="sbar" hidden></div>
-      <div class="tools"><span class="sp"></span><button class="s" id="statsBtn" hidden>Estadísticas</button><button class="s" id="histBtn" hidden>Historial</button><button class="s" id="trashBtn" hidden>Eliminados</button><button class="s" id="actBtn" hidden>Actividad</button><button class="s" id="scrBtn">📺 Modo pantalla</button><button class="s" id="tvBtn">🖥️ Pantalla TV</button><button class="s" id="qrBtn">🔳 Mostrar QR</button><button class="s" id="copyCsv" hidden>📋 Copiar CSV</button><button class="s" id="shareBtn" hidden>🖼️ Resumen</button><button class="s" id="bkBtn" hidden>💾 Copia de seguridad</button><button class="s" id="asUserBtn" hidden>👁️ Ver como usuario</button></div>
+      <div class="tools"><span class="sp"></span><button class="s" id="statsBtn" hidden>Estadísticas</button><button class="s" id="histBtn" hidden>Historial</button><button class="s" id="trashBtn" hidden>Eliminados</button><button class="s" id="actBtn" hidden>Actividad</button><button class="s" id="scrBtn">📺 Modo pantalla</button><button class="s" id="tvBtn">🖥️ Pantalla TV</button><button class="s" id="qrBtn">🔳 Mostrar QR</button><button class="s" id="copyCsv" hidden>📋 Copiar CSV</button><button class="s" id="shareBtn" hidden>🖼️ Resumen</button><button class="s" id="bkBtn" hidden>💾 Copia de seguridad</button><span id="asUserBtn" class="cfgRow" style="display:contents" hidden><button class="s" type="button" data-asrole="coord">🧭 Coordinador</button><button class="s" type="button" data-asrole="colabIn">✏️ Colaborador en la liada</button><button class="s" type="button" data-asrole="colabOut">✏️ Colaborador que ya se fue</button><button class="s" type="button" data-asrole="viewer">👀 Solo lectura</button></span></div>
       <div id="csvBox"></div>
       <div id="qrBox" hidden></div>
       <div id="oddBox"></div>
@@ -533,7 +533,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 </main>
 <button id="scrExit" class="s">Salir de modo pantalla</button>
 <div id="undoBar" class="undo" role="status" hidden></div>
-<div id="asUserBar" class="asubar" hidden>👁 Estás viendo el Chorrómetro como un usuario normal <button id="asUserExit">Volver a mi vista</button></div>
+<div id="asUserBar" class="asubar" hidden>👁 Estás viendo el Chorrómetro como <b id="asUserWho">un usuario</b> <button id="asUserExit">Volver a mi vista</button></div>
 <div id="tv" hidden></div>
 <div id="notes" class="notes" aria-live="assertive"></div>
 <div id="nextBox" class="nbox" hidden></div>
@@ -663,7 +663,7 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
   var PERM_DEF={coord:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},colab:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},viewer:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false}}};
   var PERMS=JSON.parse(JSON.stringify(PERM_DEF));
   function setPerms(x){var o=JSON.parse(JSON.stringify(PERM_DEF));if(x&&!x.coord&&x.colab)x=Object.assign({},x,{coord:x.colab});if(x)['coord','colab','viewer'].forEach(function(r){if(!x[r])return;['tabs','acts'].forEach(function(g){if(x[r][g]&&o[r][g])Object.keys(o[r][g]).forEach(function(k){if(typeof x[r][g][k]==='boolean')o[r][g][k]=x[r][g][k];});});});PERMS=o;}
-  var myRoleRaw='';function myRole(){return (typeof realOwner!=='undefined'&&realOwner&&isOwner)?'owner':(canWrite?(myRoleRaw==='colab'?'colab':'coord'):'viewer');}
+  var myRoleRaw='',PV=null,PVcut=0,PVcw=null;function myRole(){if(PV&&typeof realOwner!=='undefined'&&realOwner&&!isOwner)return PV==='coord'?'coord':PV==='viewer'?'viewer':'colab';return (typeof realOwner!=='undefined'&&realOwner&&isOwner)?'owner':(canWrite?(myRoleRaw==='colab'?'colab':'coord'):'viewer');}
   function lockedPast(sid){sid=sid||viewSid;var x=!!db&&!isOwner&&!!sid&&sess(sid);return !!(x&&x.end);}
   function can(a){var r=myRole();if(r==='owner'||!db)return true;if(a!=='places'&&lockedPast())return false;if(r==='viewer')return false;if(a==='start'&&r==='colab'&&sessions.some(function(x){return x._re===null||x._re===undefined&&!x.end;}))return false;return (PERMS[r]||PERMS.colab).acts[a]!==false;}
   function canSay(a){if(can(a))return true;if(a!=='places'&&lockedPast())return gate();if(myRole()==='viewer')return gate();say('El organizador no permite esto a tu rol.');return false;}
@@ -2239,7 +2239,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
 
   /* ✏️ Colaboradores: cada liada solo hasta que se van (no ven qué pasa después ni cuándo termina) */
   var CUT={};
-  function cutOf(sid,people){if(myRole()!=='colab')return null;var k=canon(myAcct||myPick||'');if(!k)return null;var mine=people.filter(function(p){return p.sid===sid&&p.name&&canon(p.name)===k;});
+  function cutOf(sid,people){if(myRole()!=='colab')return null;if(PV&&sid===viewSid&&sessions.some(function(x){return x.id===sid&&!x._re;})){if(PV==='colabIn')return null;if(PV==='colabOut')return PVcut;}var k=canon(myAcct||myPick||'');if(!k)return null;var mine=people.filter(function(p){return p.sid===sid&&p.name&&canon(p.name)===k;});
     if(!mine.length||mine.some(function(p){return !p.gone;}))return null;return Math.max.apply(null,mine.map(function(p){return p.gone;}));}
   function cutPeople(ps,c){return ps.filter(function(p){return (p.at||0)<=c;}).map(function(p){var q={};for(var k in p)q[k]=p[k];if(q.gone&&q.gone>c){q.gone=null;q.autoGone=null;}q.moves=(q.moves||[]).filter(function(m){return m.at<=c;});q.away=(q.away||[]).filter(function(a){return a.f<=c;}).map(function(a){return a.t&&a.t>c?{f:a.f,t:null}:a;});return q;});}
   function patchSess(){sessions.forEach(function(x){if(!('_re' in x)){x._re=x.end||null;x._rl=x.locs||null;}var c=CUT[x.id];
@@ -3140,18 +3140,20 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   /* ver como usuario */
   var realOwner=false;
   var OWNER_UI=['histBtn','shareBtn','bkBtn','actBtn','trashBtn','copyCsv'];
-  function setAsUser(on){
+  function setAsUser(on,role){
     if(!realOwner)return;
-    isOwner=!on;
+    PV=on?(role||'colabIn'):null;PVcut=Date.now()-3600000;if(on){if(PVcw===null)PVcw=canWrite;canWrite=PV==='viewer'?false:PVcw;}else if(PVcw!==null){canWrite=PVcw;PVcw=null;}
+    CUT={};sessions.forEach(function(x){if('_re' in x){x.end=x._re;x.locs=x._rl;}delete x._re;delete x._rl;});patchSess();
+    isOwner=!on;if($('asUserWho'))$('asUserWho').textContent={coord:'🧭 Coordinador',colabIn:'✏️ Colaborador en la liada',colabOut:'✏️ Colaborador que se fue hace 1 h',viewer:'👀 Solo lectura'}[PV]||'';
     OWNER_UI.forEach(function(id){var e=$(id);if(e)e.hidden=on;});
     ['histBox','statsBox','trashBox','actBox'].forEach(function(id){var e=$(id);if(e&&on)e.hidden=true;});
     ['histBtn','statsBtn','trashBtn','actBtn'].forEach(function(id){var e=$(id);if(e)e.textContent={histBtn:'Historial',statsBtn:'Estadísticas',trashBtn:'Eliminados',actBtn:'Actividad'}[id];});
     $('asUserBtn').hidden=on;$('asUserBar').hidden=!on;
     newOpen=false;locOpen=false;endPending=false;pendingDel=null;
-    if(on&&!isActive(viewSid)){follow=true;pickView();}
+    HIST=null;syncTabs();subView();if(on&&!isActive(viewSid)&&PV!=='colabOut'){follow=true;pickView();}
     peopleSig='';renderAll();renderSessionBar();window.scrollTo(0,0);
   }
-  $('asUserBtn').onclick=function(){setAsUser(true);};
+  $('asUserBtn').addEventListener('click',function(e){var b=e.target.closest('[data-asrole]');if(b)setAsUser(true,b.dataset.asrole);});
   $('asUserExit').onclick=function(){setAsUser(false);};
   /* modo pantalla */
   function setScreen(on){
