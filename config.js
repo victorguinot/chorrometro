@@ -2,4 +2,4 @@ window.CHORRO_FIREBASE={apiKey:"AIzaSyDwyqlBlAHq_JkF6SSxsJY8YukO-n275mo",authDom
 window.CHORRO_VAPID="BDnHkgLRC-waP4seHsGm94qwL8UAhbSzxqlJhFe3RNgq_qVyZXjs3LFxLxbbkBm4kq6rnoapACtzL3QKrUYB5QU";
 
 /* App Check (reCAPTCHA): clave pública del sitio. ent:true si la clave es de reCAPTCHA Enterprise */
-window.CHORRO_APPCHECK={key:"",keyPendiente:"6Ld8fkcuAAAAAGBig3lPATR_AIYdxWK0AG_K-_zU",ent:true}; /* desactivado: la clave no funcionaba en modo Enterprise y bloqueaba las lecturas */
+window.CHORRO_APPCHECK={key:"6Ld8fkcuAAAAAGBig3lPATR_AIYdxWK0AG_K-_zU",ent:true};
