@@ -266,8 +266,10 @@ function locAt(p, S, ts) {
    discoteca → «Fiesta en X», transporte → «Viaje en X», el resto → «Liada en X» */
 const plKey = (n) => nrm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'x';
 async function liadaTitle(S) {
-  if (S.title && !/^Chill de /.test(S.title)) return S.title;
-  const tl = tlOf(S), l = (tl[0] && tl[0].loc) || ''; if (!l) return S.name || 'La liada';
+  const tl = tlOf(S), l = (tl[0] && tl[0].loc) || '';
+  // un título puesto a mano se respeta; solo se ignora si es el «Chill de <sitio>» automático de un sitio que no es casa
+  if (S.title && !(l && nrm(S.title) === nrm('Chill de ' + l))) return S.title;
+  if (!l) return S.name || 'La liada';
   try {
     const pd = await db.doc('places/' + plKey(l)).get(), m = pd.exists ? pd.data() : {};
     let k = m.type === 'disco' ? 'fiesta' : m.type === 'transp' ? 'viaje' : (m.type === 'casa' || (m.owners && m.owners.length)) ? 'chill' : m.type ? 'visita' : null;
