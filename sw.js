@@ -1,5 +1,5 @@
 /* Chorrómetro · funciona sin conexión: guarda la web en el móvil */
-var V='chorro-1797312208';
+var V='chorro-1797716889';
 var CORE=['./','index.html','fb.js','config.js','manifest.webmanifest','icon.svg','icon-192.png','apple-touch-icon.png','vendor/leaflet.js','vendor/leaflet.css','vendor/leaflet-heat.js',
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js','https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js','https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js',
   'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'];
