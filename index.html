@@ -424,6 +424,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 .tv-top .tv-x{position:fixed;top:.45em;right:.5em;z-index:36;background:rgba(18,27,32,.85);border:1px solid #2c3d46;border-radius:999px;color:#c9d6dc;font-size:1em;line-height:1;cursor:pointer;padding:.35em .55em}
 .tv-top{padding-right:3.2em!important}
 .tv-main{display:grid;grid-template-columns:.9fr 1.8fr 1.6fr;gap:1em;padding:1em 1.2em;min-height:0}
+.tv-scroll{flex:1;min-height:0;overflow:hidden}.tv-scroll.mv{-webkit-mask-image:linear-gradient(#000 0,#000 calc(100% - 2.2em),transparent);mask-image:linear-gradient(#000 0,#000 calc(100% - 2.2em),transparent)}
 .tv-card{background:#121b20;border:1px solid #22313a;border-radius:.8em;padding:.8em 1em;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .tv-h{font-size:.8em;letter-spacing:.08em;text-transform:uppercase;color:#8fa3ad;font-weight:700;margin:0 0 .5em}
 .tv-kpi{display:flex;flex-direction:column;justify-content:space-around;gap:.4em}
@@ -2173,6 +2174,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     tvLastV='round';$('tvMain').innerHTML=h;
   }
   function loc0(R){var l=R[0]&&R[0].loc;return R.every(function(x){return x.loc===l;})?l:'';}
+  /* listas largas de la TV: si no caben, bajan y suben solas despacio (posición según el reloj, así no se reinicia al refrescar) */
+  setInterval(function(){if(!tvOn)return;var t=Date.now()/1000;document.querySelectorAll('.tv-scroll').forEach(function(el){var mx=el.scrollHeight-el.clientHeight;if(mx<4){el.scrollTop=0;el.classList.remove('mv');return;}el.classList.add('mv');
+    var sp=25,run=mx/sp,pause=4,per=2*(run+pause),ph=t%per,y;if(ph<pause)y=0;else if(ph<pause+run)y=(ph-pause)*sp;else if(ph<2*pause+run)y=mx;else y=mx-(ph-2*pause-run)*sp;
+    y=Math.max(0,Math.min(mx,y));var e=y/mx,ease=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;el.scrollTop=ease*mx;});},50);
   function renderTV(){
     if(!tvOn)return;var el=tvShell(),se=sess(viewSid),now=Date.now();
     if(!se){$('tvTop').innerHTML='<div class="tv-top"><b>🖥️ Chorrómetro</b><span class="tv-sp"></span><span class="tv-clk">'+hhmm(now)+'</span><button class="tv-x" id="tvX">✕</button></div>';$('tvMain').innerHTML='<div class="tv-empty">No hay ninguna liada en curso.</div>';tvSetTick(null);$('tvX').onclick=tvClose;return;}
@@ -2192,10 +2197,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       pr.forEach(function(x,k){if(x.n>0)pv[x.id]=k;});}
     var mvOf=function(x,k){if(!(x.p.id in pv))return '';var d=pv[x.p.id]-k;return d>0?'<span class="tv-mv up">▲'+d+'</span>':d<0?'<span class="tv-mv dn">▼'+(-d)+'</span>':'';};
     var med=['🥇','🥈','🥉'];
-    var rank='<div class="tv-card"><div class="tv-h">🏆 Ranking · ml'+(Object.keys(pv).length?' <small style="text-transform:none;letter-spacing:0">· ▲▼ vs hace 1 h</small>':'')+'</div>'+(rk.length?rk.slice(0,rows).map(function(x,k){var nw=x.last&&now-x.last<120000;return '<div class="tv-row'+(nw?' tv-new':'')+(x.p.gone&&live?' tv-gone':'')+'"><span class="tv-m"><span>'+(med[k]||(k+1))+'</span>'+mvOf(x,k)+'</span><span class="tv-n">'+esc(x.p.name)+'</span><span class="tv-bar"><i style="width:'+Math.round(x.t/mx*100)+'%;background:'+colorOf(x.i)+'"></i></span><span class="tv-v">'+fmt(Math.round(x.t*100)/100)+'<small>ml</small></span></div>';}).join('')+(rk.length>rows?'<div class="tv-k"><span>+'+(rk.length-rows)+' más</span></div>':''):'<div class="tv-empty">Aún no hay chorros</div>')+'</div>';
+    var rank='<div class="tv-card"><div class="tv-h">🏆 Ranking · ml'+(Object.keys(pv).length?' <small style="text-transform:none;letter-spacing:0">· ▲▼ vs hace 1 h</small>':'')+'</div>'+(rk.length?'<div class="tv-scroll"><div>'+rk.map(function(x,k){var nw=x.last&&now-x.last<120000;return '<div class="tv-row'+(nw?' tv-new':'')+(x.p.gone&&live?' tv-gone':'')+'"><span class="tv-m"><span>'+(med[k]||(k+1))+'</span>'+mvOf(x,k)+'</span><span class="tv-n">'+esc(x.p.name)+'</span><span class="tv-bar"><i style="width:'+Math.round(x.t/mx*100)+'%;background:'+colorOf(x.i)+'"></i></span><span class="tv-v">'+fmt(Math.round(x.t*100)/100)+'<small>ml</small></span></div>';}).join('')+'</div></div>':'<div class="tv-empty">Aún no hay chorros</div>')+'</div>';
     var right='<div class="tv-card">';
     if(live&&cfg.on){var mlTv=myHere(se,now),cap=capOf(viewSid),due=ps.map(function(p,i){return {p:p,i:i,d:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&presentAt(x.p,se,now)&&!(cap&&totOf(x.p.id)>=cap)&&withMe(x.p,se,now,mlTv);}).sort(function(a,b){return a.d-b.d;});
-      var nd=Math.max(4,rows-2);right+='<div class="tv-h">⏳ Le toca · cuenta atrás'+(mlTv!=null?' · 📍 '+esc(plocAt(myPerson(),se,now)||''):'')+'</div>'+(due.length?due.slice(0,nd).map(function(x){return '<div class="tv-due"><i class="tv-dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+'</b><span class="tv-cd" data-due="'+x.d+'"><s><i></i></s><b></b></span></div>';}).join('')+(due.length>nd?'<div class="tv-k"><span>+'+(due.length-nd)+' más</span></div>':''):'<div class="tv-k"><span>Nadie pendiente</span></div>');}
+      var nd=Math.max(4,rows-2);right+='<div class="tv-h">⏳ Le toca · cuenta atrás'+(mlTv!=null?' · 📍 '+esc(plocAt(myPerson(),se,now)||''):'')+'</div>'+(due.length?'<div class="tv-scroll"><div>'+due.map(function(x){return '<div class="tv-due"><i class="tv-dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+'</b><span class="tv-cd" data-due="'+x.d+'"><s><i></i></s><b></b></span></div>';}).join('')+'</div></div>':'<div class="tv-k"><span>Nadie pendiente</span></div>');}
     var sp=live?nowSpots(se):[];
     if(!live){var lastL=logs[0];right+='<div class="tv-h">🏁 Resumen</div><div class="tv-k"><span>De '+hhmm(se.start)+' a '+hhmm(end)+'</span></div>'+(lastL?'<div class="tv-k"><span>Último chorro: '+esc(name(lastL.pid))+' a las '+hhmm(lastL.ts)+'</span></div>':'');}
     right+='</div>';
