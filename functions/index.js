@@ -281,6 +281,45 @@ function locAt(p, S, ts) {
   let m = null; (p.moves || []).forEach((x) => { if (x && x.at <= ts + 60000 && (!m || x.at >= m.at)) m = x; }); if (m && m.loc) return m.loc;
   const tl = tlOf(S); let l = null; tl.forEach((x) => { if (x.at <= ts + 60000) l = x.loc; }); return l || (tl[0] && tl[0].loc) || S.loc || null;
 }
+/* 🔔 Cualquier cosa que alguien haga sobre otra persona (editar o borrar sus chorros, moverla, marcarla como ida o de vuelta,
+   cambiarle horas o nombre, añadirla o quitarla…) se le avisa a esa persona. Sale del registro de actividad (activity), que dice quién lo hizo.
+   No se avisa de lo que uno se hace a sí mismo ni de lo automático. «add» ya lo avisa ultimoChorro (avisoApuntado). */
+exports.avisoCambios = onDocumentWritten({ document: 'activity/{id}', region: REGION }, async (ev) => {
+  if (ev.data.before.exists || !ev.data.after.exists) return;
+  const a = ev.data.after.data(); if (!a || !a.by || a.auto || a.act === 'add' || Date.now() - (a.at || 0) > 3600000) return;
+  const hm = (t) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  const ml = (x) => String(x).replace('.', ',') + ' ml';
+  const split = (n) => String(n || '').split(/, | y /).map((x) => x.trim()).filter(Boolean);
+  let targets = [], msg = null;
+  const T = (names, f) => { targets = names; msg = f; };
+  switch (a.act) {
+    case 'edit': T([a.pname].concat(a.ch && a.ch.p ? [a.ch.p[1]] : []), (w) => { const c = a.ch || {}, d = []; if (c.t) d.push('hora ' + hm(c.t[0]) + ' → ' + hm(c.t[1])); if (c.a) d.push(ml(c.a[0]) + ' → ' + ml(c.a[1])); if (c.p) d.push('de ' + c.p[0] + ' a ' + c.p[1]); return ['✏️ ' + w + ' ha cambiado un chorro tuyo', 'El de las ' + hm(a.ts) + (d.length ? ': ' + d.join(' · ') : '') + '.']; }); break;
+    case 'del': case 'undo': T([a.pname], (w) => ['🗑️ ' + w + ' ha borrado un chorro tuyo', 'El de ' + ml(a.amt) + ' de las ' + hm(a.ts) + '. Si no estaba mal, díselo.']); break;
+    case 'bulk': T([a.pname], (w) => ['💧 ' + w + ' te ha apuntado ' + a.n + ' chorros', (a.amt ? ml(a.amt) + ' en total. ' : '') + 'Si no son tuyos, ábrelo y bórralos.']); break;
+    case 'gone': T([a.pname], (w) => ['🚪 ' + w + ' ha marcado que te has ido', 'Si sigues en la liada, ábrela y pulsa «He vuelto».']); break;
+    case 'back': T([a.pname], (w) => ['👋 ' + w + ' ha marcado que has vuelto', 'Vuelves a contar en la liada.']); break;
+    case 'times': T([a.pname], (w) => ['🕒 ' + w + ' ha cambiado tus horas', 'Tu hora de llegada o de salida en la liada.']); break;
+    case 'mymove': T(split(a.pname), (w) => ['📍 ' + w + ' te ha movido' + (a.loc ? ' a ' + a.loc : ''), 'Tus próximos chorros se apuntarán allí.']); break;
+    case 'rec': T([a.pname], (w) => ['📍 ' + w + ' ha cambiado tu recorrido', (Array.isArray(a.loc) ? a.loc.join(' → ') : a.loc || '') + '']); break;
+    case 'pren': T([a.from, a.pname], (w) => ['✏️ ' + w + ' te ha cambiado el nombre', (a.from || '') + ' → ' + (a.pname || '') + (a.all ? ' en todas las liadas.' : ' en esta liada.')]); break;
+    case 'merge': T([a.from, a.pname], (w) => ['🔗 ' + w + ' ha juntado dos personas', '«' + a.from + '» ahora es «' + a.pname + '»' + (a.n ? ' (' + a.n + ' chorros)' : '') + '.']); break;
+    case 'delp': T([a.pname], (w) => ['🗑️ ' + w + ' te ha quitado de la liada', a.n ? 'Con tus ' + a.n + ' chorros.' : '']); break;
+    case 'addp': T([a.pname], (w) => ['🎉 ' + w + ' te ha añadido a la liada', '']); break;
+    default: return;
+  }
+  targets = targets.filter(Boolean); if (!targets.length) return;
+  const [accSnap, alSnap] = await Promise.all([db.collection('accounts').get(), db.doc('aliases/map').get()]);
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
+  const ks = targets.map(canon), uids = [...new Set(accSnap.docs.filter((d) => d.data().name && ks.includes(canon(d.data().name))).map((d) => d.id))].filter((u) => u !== a.by);
+  if (!uids.length) return;
+  let who = 'Alguien'; const ad = accSnap.docs.find((d) => d.id === a.by); if (ad && ad.data().name) who = ad.data().name; else { const md = await db.doc('members/' + a.by).get(); if (md.exists && md.data().name) who = md.data().name; }
+  const [title, body] = msg(who);
+  for (const uid of uids) {
+    const pd = await db.doc('push/' + uid).get(); if (!pd.exists) continue; const P = pd.data();
+    if (P.cambios === false || !(P.tokens || []).length) continue;
+    await send(uid, P.tokens, { title, body: body || 'Pulsa para verlo.', tag: 'cambio-' + ev.params.id, url: URL });
+  }
+});
 /* 🏠 Mi casa automático: quien está en una liada en curso en una casa del organizador queda dentro de «Mi casa»
    (casa/{id} con by:'auto', pid y sid) y sale cuando se va, cambia de sitio o termina la liada. Misma idea que casaDerived() en la app. */
 async function casaHouses() {
