@@ -697,16 +697,25 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
     else{(state.activity=state.activity||[]).push(o);saveLocal();renderAct();}
   }
   var skipAsk=null;
-  function askLoc(P,se,ts,why){return new Promise(function(res,rej){var m=$('shareModal'),cur=plocAt(P,se,ts)||'',sp=nowSpots(se),seen={};sp.forEach(function(x){seen[nrm(x.loc)]=1;});
+  function askLoc(P,se,ts,why,full){return new Promise(function(res,rej){var m=$('shareModal'),cur=plocAt(P,se,ts)||'',sp=nowSpots(se).map(function(x){return {loc:x.loc,names:x.names.filter(function(n){return n!==P.name;})};}).filter(function(x){return x.names.length;}),seen={};sp.forEach(function(x){seen[nrm(x.loc)]=1;});
     var others=[];mainPath(se).concat(sidePlaces(se)).forEach(function(l){if(l&&!seen[nrm(l)]){seen[nrm(l)]=1;others.push(l);}});
     var done=function(v){m.hidden=true;m.innerHTML='';if(v==null)rej(new Error('cancel'));else res(v);};
-    m.innerHTML='<div class="sm-card"><div class="sm-head"><b>📍 ¿Dónde está '+esc(P.name)+'?</b><button class="s" id="alX" type="button">Cancelar</button></div><div class="msg" style="margin:0 0 10px">'+esc(why)+'. Elige dónde está para apuntar bien el chorro.</div>'+
+    m.innerHTML='<div class="sm-card"><div class="sm-head"><b>📍 ¿Dónde está '+esc(P.name)+'?</b><button class="s" id="alX" type="button">Cancelar</button></div><div class="msg" style="margin:0 0 10px">'+esc(full||(why+'. Elige dónde está para apuntar bien el chorro.'))+'</div>'+
       sp.map(function(x,i){return '<button class="'+(nrm(x.loc)===nrm(cur)||(!cur&&!i)?'go':'s')+'" data-al="'+esc(x.loc)+'" type="button" style="display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px"><b>'+esc(x.loc)+'</b>'+hostMark(x.loc)+' <span class="msg">· '+x.names.length+' '+(x.names.length===1?'persona':'personas')+': '+esc(x.names.slice(0,6).join(', '))+(x.names.length>6?'…':'')+'</span></button>';}).join('')+
       (others.length?'<div class="msg" style="margin:6px 0 4px">Otros sitios de la liada</div><div class="cfgRow" style="flex-wrap:wrap;gap:6px">'+others.map(function(l){return '<button class="s" data-al="'+esc(l)+'" type="button" style="width:auto">'+esc(l)+'</button>';}).join('')+'</div>':'')+
       '<div class="cfgRow" style="gap:6px;margin-top:8px"><input id="alN" placeholder="Otro sitio…" maxlength="40" style="flex:1"><button class="s" id="alOk" type="button" style="width:auto">OK</button></div></div>';
     m.hidden=false;m.onclick=function(e){if(e.target===m)done(null);};$('alX').onclick=function(){done(null);};
     m.querySelectorAll('[data-al]').forEach(function(b){b.onclick=function(){done(b.dataset.al);};});
     $('alOk').onclick=function(){var v=$('alN').value.trim().replace(/\s+/g,' ');if(v)done(v);};$('alN').onkeydown=function(e){if(e.key==='Enter')$('alOk').click();};});}
+  /* al volver a la liada: si la gente está en otro sitio que donde la dejó, pregunta dónde está ahora */
+  function backAsk(pid,tries){var se=sess(viewSid),p=pById(pid);if(!se||!p||!isActive(se.id))return;
+    if(CUT[se.id]||p.gone){if((tries||0)<12)setTimeout(function(){backAsk(pid,(tries||0)+1);},500);return;}
+    var now=Date.now(),cur=plocAt(p,se,now)||'',sp=nowSpots(se).filter(function(x){return !(x.names.length===1&&x.names[0]===p.name);});
+    if(!sp.length||(sp.length===1&&nrm(sp[0].loc)===nrm(cur)))return;
+    if(!$('shareModal').hidden){setTimeout(function(){backAsk(pid,tries);},1500);return;}
+    askLoc(p,se,now,'Vuelve a la liada',(p.name===myAcct?'Has vuelto':p.name+' ha vuelto')+(cur?'. Cuando se fue estaba en '+cur+'.':'.')+' ¿Dónde está ahora?').then(function(loc){
+      if(!loc||nrm(loc)===nrm(cur))return;var mv=(p.moves||[]).filter(function(m){return m.at<now-30000;});mv.push({loc:loc,at:now});
+      db.doc('people/'+p.id).update({moves:mv}).then(function(){p.moves=mv;logAct({act:'mymove',pname:p.name,loc:loc});say('📍 '+p.name+' está en '+loc+'.');},fail);},function(){});}
   function nowSpots(se){var now=Date.now(),g={},ord=[];state.people.forEach(function(p){if(!presentAt(p,se,now))return;var l=plocAt(p,se,now);if(!l)return;var k=nrm(l);if(!g[k]){g[k]={loc:l,names:[]};ord.push(k);}g[k].names.push(p.name);});
     return ord.map(function(k){return g[k];}).sort(function(a,b){return b.names.length-a.names.length;});}
   function askSpot(n,spots){return new Promise(function(res,rej){var m=$('shareModal'),done=function(v){m.hidden=true;m.innerHTML='';if(v==null){var e=new Error('cancel');e.cancel=true;rej(e);}else res(v);};
@@ -1240,7 +1249,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     /* ✏️ colaborador que se fue de una liada que sigue en curso: puede volver */
     var sxv=sess(viewSid);if(db&&CUT[viewSid]&&sxv&&sxv._re==null&&canWrite){var kme=canon(myAcct||myPick||''),mine=state.people.filter(function(p){return p.name&&canon(p.name)===kme&&p.gone;}).sort(function(a,b){return b.gone-a.gone;})[0];
       if(mine){el.innerHTML='<div class="empty" style="text-align:left">🚪 Te fuiste de esta liada a las <b>'+hDt(mine.gone)+'</b>.<br>Si has vuelto, márcalo y podrás seguir apuntando y viendo lo que pasa.</div><button class="go" id="backIn" type="button" style="margin-top:10px">✅ He vuelto a la liada</button>';
-        $('backIn').onclick=function(){var b=this,vs=viewSid;b.disabled=true;b.textContent='Volviendo…';follow=false;opSetGone(mine,false).then(function(){delete CUT[vs];patchSess();follow=true;if(viewSid!==vs)setView(vs);else subView();say('¡Bienvenido de vuelta!');},function(e){b.disabled=false;b.textContent='✅ He vuelto a la liada';fail(e);});};return;}}
+        $('backIn').onclick=function(){var b=this,vs=viewSid;b.disabled=true;b.textContent='Volviendo…';follow=false;opSetGone(mine,false).then(function(){delete CUT[vs];patchSess();follow=true;if(viewSid!==vs)setView(vs);else subView();say('¡Bienvenido de vuelta!');if(db)setTimeout(function(){backAsk(mine.id);},1200);},function(e){b.disabled=false;b.textContent='✅ He vuelto a la liada';fail(e);});};return;}}
     if(db&&!isActive(viewSid)&&!pastEdit()){el.innerHTML='<div class="empty">'+(viewSid?'Estás viendo una liada terminada. Solo se puede fichar en la liada en curso.':'No hay ninguna liada en curso.')+'</div>';return;}
     if(!state.people.length){el.innerHTML='<div class="empty">Añade primero una persona.</div>';return;}
     if(!selTouched){var mp=myPerson();if(mp)sel=mp.id;else if(myAcct&&canWrite&&sel!=='__new'){sel='__new';whoNewText=myAcct;}}
@@ -2405,7 +2414,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(!canSay('people')||!canAct())return;
       var gp=null;state.people.forEach(function(x){if(x.id===t.dataset.gone)gp=x;});if(!gp)return;
       var gv=!gp.gone;t.disabled=true;
-      opSetGone(gp,gv).then(function(){say(gv?gp.name+' marcado como ido: ya no saldrán avisos suyos.':gp.name+' ha vuelto.');},function(e){t.disabled=false;fail(e);});
+      opSetGone(gp,gv).then(function(){say(gv?gp.name+' marcado como ido: ya no saldrán avisos suyos.':gp.name+' ha vuelto.');if(!gv&&db)setTimeout(function(){backAsk(gp.id);},600);},function(e){t.disabled=false;fail(e);});
       return;
     }
     if(t.dataset.del){
