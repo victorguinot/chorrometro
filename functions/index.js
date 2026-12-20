@@ -241,6 +241,8 @@ exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: RE
   if (a && a.gone && a.autoGone === a.gone && !(b && b.autoGone === a.autoGone)) { try { await avisoAutoFin(id, a); } catch (e) { console.log('autofin', e.message); } }
   // 📍 si cambian sus movimientos, se recolocan sus chorros
   if (a && a.sid && b && JSON.stringify(a.moves || []) !== JSON.stringify(b.moves || [])) { try { await fixLocs(a.sid, id); } catch (e) { console.log('sitios', e.message); } }
+  // 🏠 Mi casa: quien está en una liada en tu casa entra (y sale) solo
+  if (a || b) { try { await casaSync(id, a, b); } catch (e) { console.log('casa', e.message); } }
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
   if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);
 });
@@ -278,6 +280,41 @@ function tlOf(S) { if (S.locs && S.locs.length) return S.locs.slice().sort((a, b
 function locAt(p, S, ts) {
   let m = null; (p.moves || []).forEach((x) => { if (x && x.at <= ts + 60000 && (!m || x.at >= m.at)) m = x; }); if (m && m.loc) return m.loc;
   const tl = tlOf(S); let l = null; tl.forEach((x) => { if (x.at <= ts + 60000) l = x.loc; }); return l || (tl[0] && tl[0].loc) || S.loc || null;
+}
+/* 🏠 Mi casa automático: quien está en una liada en curso en una casa del organizador queda dentro de «Mi casa»
+   (casa/{id} con by:'auto', pid y sid) y sale cuando se va, cambia de sitio o termina la liada. Misma idea que casaDerived() en la app. */
+async function casaHouses() {
+  const ow = await db.doc('meta/owner').get(); const uid = ow.exists && ow.data().uid; if (!uid) return null;
+  const [ad, pl, al] = await Promise.all([db.doc('accounts/' + uid).get(), db.collection('places').get(), db.doc('aliases/map').get()]);
+  const A = al.exists ? al.data() : {}, canon = (n) => { const k = nrm(n); return A[k] ? nrm(A[k]) : k; };
+  const me = ad.exists && ad.data().name ? canon(ad.data().name) : null; if (!me) return null;
+  const M = {}; pl.docs.forEach((d) => { M[d.id] = d.data(); });
+  const is = (loc) => { if (!loc) return false; const m = M[plKey(loc)]; if (m && m.owners && m.owners.length) return m.owners.some((n) => canon(n) === me); if (m && m.type && m.type !== 'casa') return false; return canon(loc) === me; };
+  return { is, canon };
+}
+async function casaSync(pid, p, before, S0, H0) {
+  const sid = (p && p.sid) || (before && before.sid); if (!sid) return;
+  const H = H0 || await casaHouses(); if (!H) return;
+  const S = S0 || (await db.doc('sessions/' + sid).get().then((d) => (d.exists ? d.data() : null)));
+  const now = Date.now(), open = (await db.collection('casa').where('pid', '==', pid).get()).docs.filter((d) => !d.data().out);
+  const here = p && S && !S.end && !S.deleted && !p.gone && p.name && H.is(locAt(p, S, now));
+  if (!here) {
+    if (!open.length) return;
+    // si ya no estaba: hora de salida = cuando se fue, cuando cambió de sitio o cuando acabó la liada
+    let out = now; if (p && p.gone) out = p.gone; else if (S && S.end) out = S.end;
+    else if (p && S) { const pts = (p.moves || []).map((x) => x.at).concat(tlOf(S).map((x) => x.at)).filter((t) => t && t <= now).sort((x, y) => y - x); for (const t of pts) { if (!H.is(locAt(p, S, t))) { out = t; break; } } }
+    const bt = db.batch(); open.forEach((d) => { const x = d.data(); if (!p && before && x.by === 'auto' && now - x.in < 10 * 60000) bt.delete(d.ref); else bt.update(d.ref, { out: Math.max(out, x.in + 60000), at: now }); }); await bt.commit(); return;
+  }
+  if (open.length) { if (open.some((d) => d.data().name !== p.name)) { const bt = db.batch(); open.forEach((d) => bt.update(d.ref, { name: p.name })); await bt.commit(); } return; }
+  // ¿ya está apuntado a mano?
+  const k = H.canon(p.name), man = (await db.collection('casa').where('out', '==', null).get()).docs.some((d) => H.canon(d.data().name) === k);
+  if (man) return;
+  // hora de entrada en casa: desde que llegó (o volvió) y está en la casa sin interrupción
+  let st = Math.max(p.at || S.start || now, ...((p.away || []).map((x) => x.t || 0)));
+  const pts = (p.moves || []).map((x) => x.at).concat(tlOf(S).map((x) => x.at)).filter((t) => t && t > st && t <= now).sort((x, y) => y - x);
+  for (const t of pts) { if (!H.is(locAt(p, S, t - 120000))) { st = t; break; } }
+  const id = 'a_' + pid + '_' + Math.floor(st / 60000);
+  await db.doc('casa/' + id).create({ name: p.name, in: st, out: null, by: 'auto', pid, sid, at: now }).catch(() => {});
 }
 /* Título de una liada con la misma regla que la app: «Chill de X» solo si X es una casa;
    discoteca → «Fiesta en X», transporte → «Viaje en X», el resto → «Liada en X» */
@@ -337,6 +374,10 @@ exports.accesoLiadas = onDocumentWritten({ document: 'sessions/{id}', region: RE
   const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
   // 📍 si cambian los sitios de la liada, se recolocan todos sus chorros
   if (a && b && (JSON.stringify(a.locs || []) !== JSON.stringify(b.locs || []) || (a.loc || '') !== (b.loc || ''))) { try { await fixLocs(ev.params.id); } catch (e) { console.log('sitios', e.message); } }
+  // 🏠 Mi casa: si la liada cambia de sitio o termina, se ajustan las entradas automáticas
+  if (a && b && (JSON.stringify(a.locs || []) !== JSON.stringify(b.locs || []) || (a.loc || '') !== (b.loc || '') || (a.end || null) !== (b.end || null) || (a.deleted || null) !== (b.deleted || null))) {
+    try { const ps = await db.collection('people').where('sid', '==', ev.params.id).get(); const H = await casaHouses(); for (const d of ps.docs) await casaSync(d.id, d.data(), null, a, H); } catch (e) { console.log('casa', e.message); }
+  }
   if (a && b && (a.end || null) === (b.end || null) && (a.deleted || null) === (b.deleted || null)) return; // cambios de nombre o sitio no afectan al acceso
   await recomputeAccess(false);
 });
