@@ -488,6 +488,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   <div class="banner" id="reqBox" hidden></div>
   <nav class="tabs" id="tabs"><button data-tab="chill" class="on">💧 Liada</button><button data-tab="stats" data-btn="statsBtn" hidden>📊 Estadísticas</button><button data-tab="cfg">⚙️ Ajustes</button><button data-tab="places" data-btn="statsBtn" hidden>📍 Lugares</button><button data-tab="medals">🏅 Medallas</button><button data-tab="cal" data-btn="histBtn" hidden>📅 Calendario</button><button type="button" data-tab="hist" data-btn="histBtn" hidden>🗂️ Historial</button><button data-tab="act" data-btn="actBtn" hidden>🕓 Actividad</button><button data-tab="trash" data-btn="trashBtn" hidden>🗑️ Eliminados</button><button data-tab="casa" hidden>🏠 Mi casa</button></nav>
   <div id="tabPane"><div id="statsBox" hidden></div><div id="placesBox" hidden></div><div id="medalsBox" hidden></div><div id="calBox" hidden></div><div id="casaBox" hidden></div><div id="cfgBox" hidden><div class="stats cfg">
+<h3>👤 Mi perfil</h3><div id="meBox"></div>
 <h3>📲 Compartir la app</h3><div class="msg">Enseña el QR para que otros entren desde su móvil.</div><div class="cfgRow" id="cfgShare"></div>
 <h3>📄 Mis chorros</h3><div class="msg">Todos tus chorros de todas las liadas en CSV (ubicación;fecha;hora;cantidad;temperatura).</div><div class="cfgRow"><button class="s" id="csvMine" type="button">📄 Descargar mis chorros (CSV)</button></div>
 <h3>🔔 Notificaciones en el móvil</h3><div id="pushBox"></div>
@@ -1344,29 +1345,30 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   setTimeout(function(){var iv=setInterval(function(){if(db&&viewSid){clearInterval(iv);if(known===null)loadKnown();}},1500);},2500);
   /* primera vez: elegir quién eres */
   var onbDone=false;
-  function maybeOnboard(){
-    if(onbDone||!db||!myId||acctMap[myId])return;onbDone=true;
+  function maybeOnboard(force){
+    if(!force&&(onbDone||!db||!myId||acctMap[myId]))return;if(!db||!myId)return;onbDone=true;var cur=force&&acctMap[myId]||'';
     var m=$('shareModal');
     Promise.all([db.collection('people').limit(1000).get(),userNs&&userNs.me?Promise.resolve(userNs.me()).catch(function(){return null;}):null]).then(function(rr){var s=rr[0],gp=rr[1],gname=(gp&&gp.name)||'';
       var mp={};s.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=mp[k]||(mp[k]={name:x.name,n:0,sids:{}});if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}if(nrm(x.name)===k)e.name=x.name;});
-      var taken={};Object.keys(acctMap).forEach(function(id){taken[canon(acctMap[id])]=1;});
+      var taken={};Object.keys(acctMap).forEach(function(id){if(id!==myId)taken[canon(acctMap[id])]=1;});
       var L=Object.keys(mp).map(function(k){return mp[k];}).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name);});
       function strip(x){return nrm(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
       var gt=strip(gname).split(/\s+/).filter(Boolean),sug=null;
       if(gt.length){var sc=L.filter(function(e){return !taken[canon(e.name)];}).map(function(e){var et=strip(e.name).split(/\s+/).filter(Boolean),hit=et.filter(function(t){return gt.indexOf(t)>=0;}).length,sco=strip(e.name)===gt.join(' ')?100:(hit===et.length&&hit?50+hit:(et[0]===gt[0]?20:(hit?10:0)));return {e:e,sco:sco};}).filter(function(x){return x.sco>0;}).sort(function(a,b){return b.sco-a.sco||b.e.n-a.e.n;});
         if(sc.length&&(sc.length===1||sc[0].sco>sc[1].sco))sug=sc[0].e;}
       m.hidden=false;
-      m.innerHTML='<div class="sm-card onb"><div class="sm-head"><b>👋 ¿Quién eres?</b></div>'+(sug?'<div class="onbSug"><div>Por tu cuenta de Google'+(gname?' ('+esc(gname)+')':'')+', creemos que eres:</div><button class="p" id="onbYes" type="button">Sí, soy '+esc(sug.name)+'</button><div class="msg" style="margin:4px 0 0">¿No eres '+esc(sug.name)+'? Elige abajo.</div></div>':'')+'<div class="msg" style="margin:0 0 8px">Elige tu nombre para que tus chorros y estadísticas queden vinculados a tu cuenta. Solo se hace una vez.</div>'+
+      if(cur)sug=null;
+      m.innerHTML='<div class="sm-card onb"><div class="sm-head"><b>'+(cur?'👤 Cambiar mi perfil':'👋 ¿Quién eres?')+'</b>'+(cur?'<button class="s" id="onbX" type="button">Cerrar</button>':'')+'</div>'+(cur?'<div class="msg" style="margin:0 0 8px">Ahora tu cuenta está vinculada a <b>'+esc(cur)+'</b>. Elige otra persona o regístrate con otro nombre.</div>':'')+(sug?'<div class="onbSug"><div>Por tu cuenta de Google'+(gname?' ('+esc(gname)+')':'')+', creemos que eres:</div><button class="p" id="onbYes" type="button">Sí, soy '+esc(sug.name)+'</button><div class="msg" style="margin:4px 0 0">¿No eres '+esc(sug.name)+'? Elige abajo.</div></div>':'')+(cur?'':'<div class="msg" style="margin:0 0 8px">Elige tu nombre para que tus chorros y estadísticas queden vinculados a tu cuenta. Solo se hace una vez.</div>')+
         '<input id="onbQ" placeholder="Buscar nombre…" autocomplete="off"><div id="onbL" class="onbL"></div>'+
         '<div class="onbNew"><div class="msg" style="margin:10px 0 4px">¿No sales en la lista? Regístrate con tu nombre:</div><div style="display:flex;gap:6px"><input id="onbN" maxlength="40" placeholder="Tu nombre" style="flex:1"><button class="p" id="onbGo" type="button" style="width:auto">Soy nuevo</button></div></div><div class="msg" id="onbMsg"></div></div>';
       function draw(){var q=canon($('onbQ').value||''),h=L.filter(function(e){return !q||canon(e.name).indexOf(q)>=0;});
-        $('onbL').innerHTML=h.length?h.map(function(e){var t=taken[canon(e.name)];return '<button type="button" class="s onbI" data-n="'+esc(e.name)+'"'+(t?' disabled title="Ya vinculado a otra cuenta"':'')+'>'+esc(e.name)+' <span class="msg" style="margin:0">'+(t?'· ya vinculado':'· '+e.n+' liada'+(e.n===1?'':'s'))+'</span></button>';}).join(''):'<div class="msg">Nadie con ese nombre.</div>';
+        $('onbL').innerHTML=h.length?h.map(function(e){var t=taken[canon(e.name)],me=cur&&canon(e.name)===canon(cur);return '<button type="button" class="'+(me?'go':'s')+' onbI" data-n="'+esc(e.name)+'"'+(t||me?' disabled title="'+(me?'Es tu perfil ahora':'Ya vinculado a otra cuenta')+'"':'')+'>'+esc(e.name)+' <span class="msg" style="margin:0">'+(me?'· tú ahora':t?'· ya vinculado':'· '+e.n+' liada'+(e.n===1?'':'s'))+'</span></button>';}).join(''):'<div class="msg">Nadie con ese nombre.</div>';
         Array.prototype.forEach.call($('onbL').querySelectorAll('.onbI'),function(b){b.onclick=function(){pick(b.getAttribute('data-n'));};});}
       function pick(nm,sure){if(!nm)return;var ex=mp[canon(nm)];if(ex)nm=ex.name;
         if(!sure&&!confirm(ex?'¿Eres '+nm+'?':'¿Registrarte como '+nm+'?'))return;
         $('onbMsg').textContent='Guardando…';
-        db.doc('accounts/'+myId).set({name:nm,at:Date.now()}).then(function(){myPick=nm;try{localStorage.setItem('fichajes-me',nm);}catch(e){}m.hidden=true;m.innerHTML='';showUndo('¡Hola, '+nm+'! Tu cuenta queda vinculada: saldrás preseleccionado al anotar.',null);},function(e){$('onbMsg').textContent='No se pudo guardar: '+(e&&e.message||e);});}
-      $('onbQ').oninput=draw;draw();
+        db.doc('accounts/'+myId).set({name:nm,at:Date.now()}).then(function(){myPick=nm;acctMap[myId]=nm;try{localStorage.setItem('fichajes-me',nm);}catch(e){}m.hidden=true;m.innerHTML='';if(cur)logAct({act:'link',sid:'_',from:cur,pname:nm});loadMyAcct();if(curTab==='cfg')renderMe();showUndo(cur?'Listo: ahora tu cuenta es '+nm+'.':'¡Hola, '+nm+'! Tu cuenta queda vinculada: saldrás preseleccionado al anotar.',null);},function(e){$('onbMsg').textContent='No se pudo guardar: '+(e&&e.message||e);});}
+      $('onbQ').oninput=draw;draw();if($('onbX'))$('onbX').onclick=function(){m.hidden=true;m.innerHTML='';};
       if($('onbYes'))$('onbYes').onclick=function(){pick(sug.name,true);};
       $('onbGo').onclick=function(){var v=($('onbN').value||'').trim().replace(/\s+/g,' ');if(v.length<2){$('onbMsg').textContent='Escribe tu nombre.';return;}if(taken[canon(v)]){$('onbMsg').textContent=v+' ya está vinculado a otra cuenta.';return;}pick(v);};
     },function(){onbDone=false;});
@@ -3353,7 +3355,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
 
   /* ajustes: herramientas generales de la app (no de la liada) */
   (function(){[['cfgShare','qrBtn'],['cfgShare','qrBox'],['cfgData','bkBtn'],['cfgView','asUserBtn']].forEach(function(x){var a=$(x[0]),b=$(x[1]);if(a&&b)a.appendChild(b);});})();
-  function renderCfg(){var own=realOwner&&isOwner;renderPush();renderWidget();renderAtajo();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderGente();}}
+  function renderMe(){var box=$('meBox');if(!box)return;if(!db||!myId){box.innerHTML='<div class="msg">Entra con tu cuenta para ver tu perfil.</div>';return;}
+    var nm=acctMap[myId]||'';
+    box.innerHTML=nm?'<div class="msg" style="margin:0 0 6px">Tu cuenta está vinculada a la persona:</div><div class="cfgRow"><span style="font-size:1.25em;font-weight:700" data-pcard="'+esc(nm)+'">'+esc(nm)+'</span>'+hostMark(nm)+'<button class="s" id="meChg" type="button">✎ Cambiar</button></div><div class="msg" id="meSt" style="margin:4px 0 0">Tus chorros, estadísticas, medallas y avisos van con este nombre. Toca tu nombre para ver tu ficha.</div>'
+      :'<div class="msg" style="margin:0 0 6px">Tu cuenta aún no está vinculada a ninguna persona.</div><div class="cfgRow"><button class="p" id="meChg" type="button" style="width:auto">👋 Elegir quién soy</button></div>';
+    $('meChg').onclick=function(){maybeOnboard(true);};}
+  function renderCfg(){var own=realOwner&&isOwner;renderMe();renderPush();renderWidget();renderAtajo();if(own)renderPermsBox();if($('csvMine'))$('csvMine').onclick=function(){openCsv();};document.querySelectorAll('#cfgBox .ownOnly').forEach(function(e){e.hidden=!own;});if(own){renderGente();}}
   var PNL=null,pnEd=null,pnQ='';
   function renderPnBox(force){var box=$('pnBox');if(!box||!db)return;if(!PNL||force){box.innerHTML='<div class="empty">Cargando…</div>';db.collection('people').limit(2000).get().then(function(sn){var m={};sn.docs.forEach(function(d){var x=d.data();if(!x.name)return;var k=canon(x.name),e=m[k]||(m[k]={name:x.name,sids:{},n:0,last:0});if(x.sid&&!e.sids[x.sid]&&sess(x.sid)){e.sids[x.sid]=1;e.n++;}if((x.at||0)>e.last){e.last=x.at||0;e.name=x.name;}});PNL=Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return a.name.localeCompare(b.name,'es');});renderPnBox();},function(e){box.innerHTML='<div class="empty">No se pudo cargar: '+esc(e.message||e)+'</div>';});return;}
     var q=canon(pnQ||''),L=PNL.filter(function(x){return !q||canon(x.name).indexOf(q)>=0;});
