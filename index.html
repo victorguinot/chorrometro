@@ -1566,7 +1566,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       opTrashLog(editing).then(function(){editing=null;delLog=false;renderEditor();renderMatrix();},fail);
     };
   }
-  var PAL=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c8)','#8b5a2b','#84cc16','#1e40af','#fb7185','#0f766e','#a78bfa','#6b7a1f','#881337','#38bdf8','#d6a46b','#34d399','#701a75','#c2410c','#475569','#facc15','#4f46e5','#14532d','#f472b6','#bdb76b','#2dd4bf','#5c2d0c','#7dd3fc'],NC=PAL.length;
+  var PAL=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c8)','#8b5a2b','#84cc16','#1e40af','#fb7185','#0f766e','#a78bfa','#6b7a1f','#881337','#38bdf8','#d6a46b','#34d399','#701a75','#c2410c','#475569','#facc15','#4f46e5','#14532d','#f472b6','#bdb76b','#2dd4bf','#5c2d0c','#7dd3fc'];
+  /* más de 30 personas en una liada: se generan más colores (ángulo áureo, alternando claridad) para que nadie se quede gris */
+  for(var pi0=0;pi0<90;pi0++){PAL.push('hsl('+Math.round((pi0*137.508+17)%360)+','+[78,62,88][pi0%3]+'%,'+[58,44,70][Math.floor(pi0/3)%3]+'%)');}
+  var NC=PAL.length;
   var colMap={};
   function slots(){
     var ps=state.people,out={},used={};
