@@ -1222,6 +1222,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if($('gpsPin'))$('gpsPin').onclick=function(){var r=GPSR,k=plKey(r.cur);var o=placesMeta[k]||{};o.name=o.name||r.cur;o.lat=r.c.lat;o.lng=r.c.lng;placesMeta[k]=o;wq(db.doc('places/'+k).set({name:o.name,lat:r.c.lat,lng:r.c.lng,at:Date.now()},{merge:true}));GPSR=null;gpsCheck(false);say('📌 Ubicación de '+r.cur+' guardada');};}
   function renderForm(){setTimeout(doAnotar,0);
     var el=$('logForm');
+    /* ✏️ colaborador que se fue de una liada que sigue en curso: puede volver */
+    var sxv=sess(viewSid);if(db&&CUT[viewSid]&&sxv&&sxv._re==null&&canWrite){var kme=canon(myAcct||myPick||''),mine=state.people.filter(function(p){return p.name&&canon(p.name)===kme&&p.gone;}).sort(function(a,b){return b.gone-a.gone;})[0];
+      if(mine){el.innerHTML='<div class="empty" style="text-align:left">🚪 Te fuiste de esta liada a las <b>'+hDt(mine.gone)+'</b>.<br>Si has vuelto, márcalo y podrás seguir apuntando y viendo lo que pasa.</div><button class="go" id="backIn" type="button" style="margin-top:10px">✅ He vuelto a la liada</button>';
+        $('backIn').onclick=function(){var b=this,vs=viewSid;b.disabled=true;b.textContent='Volviendo…';follow=false;opSetGone(mine,false).then(function(){delete CUT[vs];patchSess();follow=true;if(viewSid!==vs)setView(vs);else subView();say('¡Bienvenido de vuelta!');},function(e){b.disabled=false;b.textContent='✅ He vuelto a la liada';fail(e);});};return;}}
     if(db&&!isActive(viewSid)&&!pastEdit()){el.innerHTML='<div class="empty">'+(viewSid?'Estás viendo una liada terminada. Solo se puede fichar en la liada en curso.':'No hay ninguna liada en curso.')+'</div>';return;}
     if(!state.people.length){el.innerHTML='<div class="empty">Añade primero una persona.</div>';return;}
     if(!selTouched){var mp=myPerson();if(mp)sel=mp.id;else if(myAcct&&canWrite&&sel!=='__new'){sel='__new';whoNewText=myAcct;}}
