@@ -2452,9 +2452,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
 
   /* avisos grandes */
-  function bigNote(kind,html){
+  function bigNote(kind,html,msO){
     var box=$('notes'),scr=document.body.classList.contains('screen');
-    var ms=10000,df={short:0.5,normal:1,long:3}[NP.dur]||1;ms=Math.round(ms*df);
+    var ms=10000,df={short:0.5,normal:1,long:3}[NP.dur]||1;ms=msO||Math.round(ms*df);
+    if(kind==='chorro'||kind==='new')lastTakeNote=Date.now();
+    /* los logros van de uno en uno: el anterior se quita al salir el siguiente */
+    if(kind==='ach'&&msO)box.querySelectorAll('.bn-ach,.bn-chorro,.bn-new').forEach(function(o){o.classList.add('bn-out');setTimeout(function(){o.remove();},400);});
     var n=document.createElement('div');n.className='bn bn-'+kind;n.setAttribute('role','alert');
     n.innerHTML=html+'<div class="bn-bar" style="animation-duration:'+ms+'ms"></div>';
     n.onclick=function(e){var b=e.target.closest&&e.target.closest('[data-sum]');if(b)showSummaryOf(b.dataset.sum);n.remove();};
@@ -2507,7 +2510,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var mp0=myPerson();if(NP[mp0&&mp0.id===x.pid?'mine':'others']===false)return;
     var nm=name(x.pid);
     var pi=-1;state.people.forEach(function(q,i){if(q.id===x.pid)pi=i;});
-    if(tvOn&&ACHQ.length){tvCel('💧 '+esc(nm)+' · '+fmt(x.amt)+' ml','','',x.ts,achTake());return;}
+    if(tvOn){tvCel('💧 '+esc(nm),fmt(x.amt)+' ml','',x.ts,achTake());}else
+
     bigNote('chorro','<div class="bn-t">💧 Nuevo chorro</div><div class="bn-m">'+(pi>=0?'<i class="dot" style="background:'+colorOf(pi)+'"></i>':'')+'<b>'+esc(nm)+'</b> · '+fmt(x.amt)+' ml <span class="bn-s">a las '+hhmm(x.ts)+'</span></div>'+(x.by&&whoName(x.by)?'<div class="bn-s">Lo registró '+esc(whoName(x.by))+'</div>':''));
     if(!sndOn||Date.now()-lastDing<1200)return;
     lastDing=Date.now();ding();
@@ -2580,22 +2584,41 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   /* un mismo logro para varios a la vez → un solo anuncio («Ana y Pol llegan a 10 ml») */
   function andList(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];}
   function achGroup(fresh){var G={},ord=[];fresh.forEach(function(x){if(!x.g){ord.push(x);return;}var o=G[x.g];if(!o){o=G[x.g]={i:x.i,T:x.T,s:x.s,sp:x.sp,ws:[]};ord.push(o);}if(o.ws.indexOf(x.who)<0)o.ws.push(x.who);});
-    return ord.map(function(o){if(!o.ws)return o;var pl=o.ws.length>1;return {i:o.i,t:o.T(andList(o.ws),pl),s:pl?o.sp:o.s};});}
+    var r=ord.map(function(o){if(!o.ws)return Object.assign({c:!o.who},o);var pl=o.ws.length>1;return {i:o.i,t:o.T(andList(o.ws),pl),s:pl?o.sp:o.s,c:pl};});
+    /* primero los logros comunes (de varios o de todo el grupo) y luego los de cada uno */
+    return r.filter(function(x){return x.c;}).concat(r.filter(function(x){return !x.c;}));}
   /* en la TV los logros van dentro del anuncio grande de la toma; si no hay toma, salen en su propio anuncio grande */
   var ACHQ=[],ACHT=null;
   function achEmit(L){if(!L.length)return;
-    if(tvOn){var cel=document.querySelector('.tv-cel:not(.out)');if(!Object.keys(NB).length&&cel&&!cel.dataset.ach&&Date.now()-(+cel.dataset.at||0)<4000){tvCelAch(cel,L);return;}ACHQ=ACHQ.concat(L);clearTimeout(ACHT);ACHT=setTimeout(function(){var q=ACHQ;ACHQ=[];if(q.length)tvCel('🏅 ¡Logros!','','',null,q,'ach');},1800);return;}
-    if(L.length>3){bigNote('ach','<div class="bn-t">🏅 Logros en directo</div>'+L.slice(0,6).map(function(x){return '<div class="bn-s">'+x.i+' '+esc(x.t)+'</div>';}).join(''));return;}
-    L.forEach(function(x){bigNote('ach','<div class="bn-t">'+x.i+' '+esc(x.t)+'</div>'+(x.s?'<div class="bn-s">'+esc(x.s)+'</div>':''));});}
+    if(tvOn){if(!Object.keys(NB).length&&Date.now()-tvTakeAt<4000){tvAchQ(L);return;}ACHQ=ACHQ.concat(L);clearTimeout(ACHT);ACHT=setTimeout(function(){var q=ACHQ;ACHQ=[];if(q.length)tvAchQ(q);},1800);return;}
+    /* fuera de la TV: primero el aviso de la toma y luego cada logro, de uno en uno */
+    NSEQ=NSEQ.concat(L);nSeq();}
+  var NSEQ=[],NSEQT=null,lastTakeNote=0;
+  function nSeq(){if(NSEQT||!NSEQ.length)return;var wait=Math.max(0,lastTakeNote+3500-Date.now());
+    NSEQT=setTimeout(function(){var x=NSEQ.shift(),df={short:0.6,normal:1,long:2}[NP.dur]||1,ms=Math.round(4500*df);
+      bigNote('ach','<div class="bn-t">'+x.i+' '+esc(x.t)+'</div>'+(x.s?'<div class="bn-s">'+esc(x.s)+'</div>':''),NSEQ.length?ms:null);
+      NSEQT=setTimeout(function(){NSEQT=null;nSeq();},NSEQ.length?ms+300:0);if(!NSEQ.length)NSEQT=null;},wait);}
   function achTake(){var q=ACHQ;ACHQ=[];clearTimeout(ACHT);return q;}
   function achHtml(L){return '<div class="achs">'+L.map(function(x){return '<div class="ach"><span class="ai">'+x.i+'</span><div><b>'+esc(x.t)+'</b>'+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</div></div>';}).join('')+'</div>';}
+  var TVQ=[],TVT=null,TVCUR=null,tvTakeAt=0;
+  function tvAchQ(L){L.forEach(function(x){TVQ.push({title:'<span style="font-size:1.6em">'+x.i+'</span>',big:esc(x.t),ppl:x.s?'<span>'+esc(x.s)+'</span>':'',kind:'ach',ms:6000});});tvPump();}
+  function tvHide(){document.querySelectorAll('.tv-cel').forEach(function(x){x.classList.add('out');setTimeout(function(){x.remove();},600);});}
+  function tvPump(){if(!TVCUR)tvNext();}
+  function tvNext(){clearInterval(TVT);var s=TVQ.shift();if(!s){TVCUR=null;tvHide();return;}
+    document.querySelectorAll('.tv-cel').forEach(function(x){x.remove();});TVCUR=s;s.at=Date.now();tvCelShow(s.title,s.big,s.ppl,s.ts,s.kind);
+    /* si hay más titulares esperando, cada uno se queda menos rato */
+    TVT=setInterval(function(){var lim=TVQ.length?(s.kind==='ach'?5000:4500):s.ms;if(Date.now()-s.at>=lim)tvNext();},250);}
   function tvCelAch(cel,L){cel.dataset.ach='1';var cc=cel.querySelector('.cc');var d=document.createElement('div');d.innerHTML=achHtml(L);cc.appendChild(d.firstChild);clearTimeout(+cel.dataset.t);cel.dataset.t=setTimeout(function(){cel.classList.add('out');setTimeout(function(){cel.remove();},600);},7000);}
+  /* en la TV cada titular sale a pantalla completa de uno en uno: primero la toma y luego cada logro (los comunes antes) */
   function tvCel(title,big,ppl,ts,ach,kind){
-    document.querySelectorAll('.tv-cel').forEach(function(x){x.remove();});
+    var take={title:title,big:big,ppl:ppl,ts:ts,kind:kind,ms:7000};if(kind!=='ach')tvTakeAt=Date.now();
+    /* una toma nueva pasa delante de los logros pendientes y corta lo que se esté viendo */
+    if(kind!=='ach'){TVQ.unshift(take);if(TVCUR)TVCUR=null;}else TVQ.push(take);
+    if(ach&&ach.length)tvAchQ(ach);else tvPump();}
+  function tvCelShow(title,big,ppl,ts,kind){var ach=null;
     var cel=document.createElement('div');cel.className='tv-cel'+(kind?' tv-cel-'+kind:'');var cf='',em=kind==='ach'?['🏅','✨','🎉','⭐','🥳','💧']:['💧','🎉','🫗','✨','💦','🥳'];for(var ci=0;ci<26;ci++)cf+='<span class="cf" style="left:'+Math.round(Math.random()*100)+'vw;animation-duration:'+(2.5+Math.random()*3).toFixed(2)+'s;animation-delay:'+(Math.random()*1.5).toFixed(2)+'s">'+em[ci%6]+'</span>';
     cel.innerHTML=cf+'<div class="cc"><h1>'+title+'</h1>'+(big?'<div class="big">'+big+'</div>':'')+(ppl?'<div class="ppl">'+ppl+'</div>':'')+(ts?'<div style="opacity:.6;font-size:.7em;margin-top:.6em">a las '+hhmm(ts)+'</div>':'')+(ach&&ach.length?achHtml(ach):'')+'</div>';
-    cel.dataset.at=Date.now();    if(ach&&ach.length)cel.dataset.ach='1';
-    document.body.appendChild(cel);var ms=ach&&ach.length?9000:7000;cel.dataset.t=setTimeout(function(){cel.classList.add('out');setTimeout(function(){cel.remove();},600);},ms);}
+    cel.dataset.at=Date.now();document.body.appendChild(cel);}
   setInterval(liveAch,60000);
   /* preferencias de avisos */
   var NP_DEF={others:true,mine:true,arr:true,gone:true,back:true,turns:true,myturn:true,ach:true,dur:'normal',snd:false,vib:true,alarm:false},NP={},npOrg=null,npOwn=false;
