@@ -3060,13 +3060,28 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var items=all.filter(function(a){return !actWho||a.by===actWho;}).slice(0,600);
     var ctl='<div class="cfgRow" style="margin:4px 0 8px"><select id="actScope" style="width:auto;margin:0"'+(isOwner?'':' hidden')+'><option value="all"'+(actScope==='all'?' selected':'')+'>Todas las liadas</option><option value="one"'+(actScope==='one'?' selected':'')+'>Solo esta liada</option></select>'+
       '<select id="actWho" style="width:auto;margin:0"><option value="">Todos</option>'+Object.keys(whos).sort(function(a,b){return whos[b]-whos[a];}).map(function(u){return '<option value="'+esc(u)+'"'+(u===actWho?' selected':'')+'>'+esc(whoName(u)||'Alguien')+' ('+whos[u]+')</option>';}).join('')+'</select></div>';
-    var lastDay='';
+    var lastDay='',UND={add:1,del:1,delp:1,pren:1,gone:1,back:1},canU=!!db&&(isOwner||can('log'));
+    var undoable=function(a){return canU&&a._id&&UND[a.act]&&!a.undone&&a.sid===viewSid&&isActive(viewSid);};
+    /* ráfagas: varias cosas de la misma persona en el mismo minuto (p. ej. un multichorro por error) */
+    var runs={};for(var ri=0;ri<items.length;ri++){var a0=items[ri];if(!undoable(a0)||(ri&&runs[items[ri-1]._id]&&runs[items[ri-1]._id].k===a0.by+'|'+Math.floor(a0.at/60000)))continue;var rr=[a0];for(var rj=ri+1;rj<items.length&&items[rj].by===a0.by&&Math.floor(items[rj].at/60000)===Math.floor(a0.at/60000);rj++)if(undoable(items[rj]))rr.push(items[rj]);if(rr.length>1)runs[a0._id]={k:a0.by+'|'+Math.floor(a0.at/60000),L:rr};}
+    ctl+=canU?'<div class="cfgRow" style="margin:0 0 6px"><button class="s" id="actUnd" type="button" disabled>↶ Deshacer marcados</button><span class="msg" style="margin:0">Marca lo que esté mal (de cualquiera) y deshazlo de golpe. Lo borrado va a Eliminados.</span></div>':'';
     box.innerHTML='<div class="trash"><b>🕓 Actividad</b><div class="msg" style="margin:2px 0 0">Qué ha hecho cada uno, lo más reciente arriba.</div>'+ctl+(items.length?'<div class="actl">'+items.map(function(a){
       var d=dmy(a.at),hd=d!==lastDay?'<div class="actd">'+d+'</div>':'';lastDay=d;
       var lt=actScope==='all'?(a.sid==='_'?' <span class="msg">· ajustes</span>':(a.sid&&actSessT[a.sid]?' <span class="msg">· '+esc(actSessT[a.sid])+'</span>':'')):'';
-      return hd+'<div class="acti"><span class="actt">'+hhmm(a.at)+'</span><span>'+actText(a)+lt+'</span></div>';
+      var rn=runs[a._id],u=undoable(a);
+      return hd+(rn?'<div class="acti" style="background:rgba(230,120,90,.12);border-radius:8px"><span class="actt"></span><span><button class="w" type="button" data-acrun="'+a._id+'">↶ Deshacer los '+rn.L.length+' de '+esc(whoName(a.by)||'Alguien')+' de las '+hhmm(a.at)+'</button></span></div>':'')+
+        '<div class="acti"'+(a.undone?' style="opacity:.5;text-decoration:line-through"':'')+'><span class="actt">'+(u?'<input type="checkbox" data-acx="'+a._id+'" style="margin:0 6px 0 0">':'')+hhmm(a.at)+'</span><span>'+actText(a)+lt+(a.undone?' <span class="msg">· deshecho</span>':'')+'</span>'+(u?'<button class="lnk" type="button" data-acu="'+a._id+'" title="Deshacer" style="margin-left:auto">↶</button>':'')+'</div>';
     }).join('')+'</div>':'<div class="empty">No hay actividad'+(actWho?' de esta persona':'')+'.</div>')+'</div>';
     $('actScope').onchange=function(){actScope=this.value;subAct();};$('actWho').onchange=function(){actWho=this.value;renderAct();};
+    var byId={};items.forEach(function(a){byId[a._id]=a;});
+    var undoMany=function(L){box.querySelectorAll('button,input').forEach(function(b){b.disabled=true;});var ok=0;
+      L.reduce(function(pr,it){return pr.then(function(){return undoAct(it).then(function(r){if(r!==false){ok++;return db.doc('activity/'+it._id).update({undone:true}).catch(function(){});}});});},Promise.resolve())
+        .then(function(){say(ok?'Deshecho'+(ok>1?' ('+ok+')':'')+'.':'No había nada que deshacer.');renderAct();},function(e){fail(e);renderAct();});};
+    var upd=function(){var n=box.querySelectorAll('[data-acx]:checked').length,b=$('actUnd');if(b){b.disabled=!n;b.className=n?'w':'s';b.textContent='↶ Deshacer marcados'+(n?' ('+n+')':'');}};
+    box.querySelectorAll('[data-acx]').forEach(function(c){c.onchange=upd;});
+    if($('actUnd'))$('actUnd').onclick=function(){undoMany([].map.call(box.querySelectorAll('[data-acx]:checked'),function(c){return byId[c.dataset.acx];}));};
+    box.querySelectorAll('[data-acu]').forEach(function(b){b.onclick=function(){undoMany([byId[b.dataset.acu]]);};});
+    box.querySelectorAll('[data-acrun]').forEach(function(b){b.onclick=function(){var rn=runs[b.dataset.acrun];if(rn&&confirm('¿Deshacer las '+rn.L.length+' cosas que hizo '+(whoName(byId[b.dataset.acrun].by)||'Alguien')+' a las '+hhmm(byId[b.dataset.acrun].at)+'? Los chorros irán a Eliminados.'))undoMany(rn.L);};});
   }
   function subAct(){
     if(unA){unA();unA=null;}
@@ -3074,7 +3089,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(!isOwner)actScope='one';
     actItems=[];if(actScope==='all'){loadAll().then(function(D){D.sess.forEach(function(x){actSessT[x.id]=sTitle(x);});renderAct();},function(){});}
     if(actScope==='one'&&!viewSid){renderAct();return;}
-    unA=(actScope==='all'?db.collection('activity').orderBy('at','desc').limit(1500):db.collection('activity').where('sid','==',viewSid)).onSnapshot(function(s){actItems=s.docs.map(function(d){return d.data();});renderAct();},function(){$('actBox').innerHTML='<div class="empty">No se pudo cargar la actividad.</div>';});
+    unA=(actScope==='all'?db.collection('activity').orderBy('at','desc').limit(1500):db.collection('activity').where('sid','==',viewSid)).onSnapshot(function(s){actItems=s.docs.map(function(d){var x=d.data(),o={_id:d.id};for(var k in x)o[k]=x[k];return o;});renderAct();},function(){$('actBox').innerHTML='<div class="empty">No se pudo cargar la actividad.</div>';});
   }
   $('actBtn').onclick=function(){
     var box=$('actBox');
