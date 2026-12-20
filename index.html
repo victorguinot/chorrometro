@@ -3016,6 +3016,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var w=a.by?(whoName(a.by)||'Alguien'):(a.act==='auto'?'':'Alguien'),P='<b>'+esc(a.pname||'')+'</b>',C=a.amt!=null?' ('+fmt(a.amt)+' ml'+(a.ts?', '+hhmm(a.ts):'')+')':'';
     switch(a.act){
       case 'add':return w+' registró un chorro de '+P+C;
+      case 'bulkundo':return w+' deshizo '+(a.n||'')+' chorros que había apuntado '+P+' por error (están en Eliminados)';
       case 'undo':return w+' deshizo un chorro de '+P+C;
       case 'edit':var c=a.ch||{},ps=[];if(c.p)ps.push('persona '+esc(c.p[0])+' → '+esc(c.p[1]));if(c.t)ps.push('hora '+hhmm(c.t[0])+' → '+hhmm(c.t[1]));if(c.a)ps.push('cantidad '+fmt(c.a[0])+' → '+fmt(c.a[1])+' ml');return w+' editó un chorro de '+P+(a.ts?' de las '+hhmm(a.ts):'')+': '+ps.join(', ');
       case 'del':return w+' borró un chorro de '+P+C;
