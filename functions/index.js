@@ -172,10 +172,27 @@ exports.manana = onSchedule({ schedule: '0 11 * * *', region: REGION, timeZone: 
   }
 });
 
+/* 🏠 Mi casa: aviso al organizador cuando alguien entra o sale (se puede quitar en sus avisos) */
+exports.avisoCasa = onDocumentWritten({ document: 'casa/{id}', region: REGION }, async (ev) => {
+  const b = ev.data.before.exists ? ev.data.before.data() : null, a = ev.data.after.exists ? ev.data.after.data() : null;
+  if (!a) return;
+  const entra = !b && !a.out, sale = b && !b.out && a.out;
+  if (!entra && !sale) return;
+  if (Date.now() - (sale ? a.out : a.in) > 15 * 60000) return; // apuntes antiguos: sin aviso
+  const ow = await db.doc('meta/owner').get(); const uid = ow.exists && ow.data().uid; if (!uid) return;
+  const pu = await db.doc('push/' + uid).get(); const x = pu.exists ? pu.data() : null;
+  if (!x || !(x.tokens || []).length || x.casa === false) return;
+  const hm = (t) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+  const dur = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  await send(uid, x.tokens, entra
+    ? { title: '🏠 ' + a.name + ' ha entrado', body: 'A las ' + hm(a.in) + '.', tag: 'casa-' + ev.params.id, url: URL + '?tab=casa' }
+    : { title: '👋 ' + a.name + ' se ha ido', body: 'A las ' + hm(a.out) + ' · ha estado ' + dur(a.out - a.in) + '.', tag: 'casa-' + ev.params.id, url: URL + '?tab=casa' });
+});
+
 /* Copia de seguridad automática cada noche (04:00) en Firebase Storage: backups/chorrometro-AAAA-MM-DD.json. Se guardan 45 días.
    Después vuelca los chorros a la pestaña Liadas_chorros del Google Sheet G Safe (liadas.js). */
 exports.copia = onSchedule({ schedule: '0 4 * * *', region: REGION, timeZone: 'Europe/Madrid', retryCount: 1, memory: '512MiB' }, async () => {
-  const cols = ['sessions', 'people', 'logs', 'activity', 'trash', 'places', 'colors', 'aliases', 'accounts', 'regnames', 'members', 'meta'];
+  const cols = ['sessions', 'people', 'logs', 'activity', 'trash', 'places', 'colors', 'aliases', 'accounts', 'regnames', 'members', 'meta', 'casa'];
   const out = { app: 'Chorrómetro', exportado: new Date().toISOString() };
   for (const c of cols) { const s = await db.collection(c).get(); out[c] = s.docs.map((d) => ({ ...d.data(), _id: d.id })); }
   const day = new Date().toISOString().slice(0, 10), bucket = getStorage().bucket();

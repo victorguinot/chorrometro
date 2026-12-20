@@ -23,6 +23,10 @@ service cloud.firestore {
       allow create: if signed() && noOwnerYet() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
+    // 🏠 Mi casa: entradas y salidas de casa del organizador, solo él
+    match /casa/{id} {
+      allow read, write: if isOwner();
+    }
     match /meta/{doc} {
       allow read: if isMember();
       allow write: if isOwner() && doc != 'owner';
