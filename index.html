@@ -1530,6 +1530,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     b.innerHTML='<div class="oddw"><b>⚠️ '+out.length+(out.length===1?' chorro raro':' chorros raros')+'</b> · revísalos'+out.map(function(o){return '<div class="oddr"><button class="s" data-odd="'+o.l.id+'" type="button">'+esc(o.p?o.p.name:'?')+' · '+dmy(o.l.ts)+' '+hhmm(o.l.ts)+' · '+fmt(o.l.amt)+' ml</button><span>'+o.why.join(', ')+'</span><button class="lnk" data-oddok="'+o.l.id+'" type="button" title="Está bien">Está bien</button></div>';}).join('')+'</div>';
     b.querySelectorAll('[data-odd]').forEach(function(x){x.onclick=function(){editing=x.dataset.odd;delLog=false;renderMatrix();renderEditor();var e=$('editor');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});};});
     b.querySelectorAll('[data-oddok]').forEach(function(x){x.onclick=function(){oddHide[x.dataset.oddok]=1;renderOdd();};});}
+  var mxGoneShow=false;
   function renderMatrix(){
     var el=$('matrix');
     if(db&&!viewSid){el.innerHTML='<div class="empty">Ninguna liada en curso.'+(isOwner?' Inicia una arriba.':' Aquí aparecerá la tabla cuando empiece.')+'</div>';return;}
@@ -1540,6 +1541,9 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var tMax=Math.max.apply(null,state.logs.map(function(l){return l.ts;}).concat([seM&&!seM.end?Date.now():t0]));
     var hOf=function(ts){return Math.max(0,Math.floor((ts-t0)/HR));},cols=Math.max(1,hOf(tMax)+1);
     var head='<tr><th>Persona</th>';for(var i=0;i<cols;i++){var ha=new Date(t0+i*HR).getHours(),hb=(ha+1)%24;head+='<th class="hc">'+ha+'–'+hb+' h<small class="hcs">'+(ha===0&&i?'↪ '+dmy(t0+i*HR):'Hora '+(i+1))+'</small></th>';}head+='<th class="n">Total</th></tr>';
+    /* en una liada en curso, los que ya se fueron se esconden (se pueden mostrar con el botón del final) */
+    var actM=isActive(viewSid),goneN=actM?data.filter(function(d){return d.p.gone;}).length:0;
+    if(goneN&&!mxGoneShow)data=data.filter(function(d){return !d.p.gone;});
     var body=data.map(function(d){var pk=d.k;
       var tot=0,tds='',byH={};d.logs.forEach(function(l){var h=hOf(l.ts);(byH[h]||(byH[h]=[])).push(l);});
       for(var i=0;i<cols;i++){var ls=byH[i]||[];
@@ -1549,8 +1553,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var gL=d.p.gone&&isActive(viewSid);return '<tr'+(gL?' class="gone-r"':'')+'><td class="name'+(lt?' late':'')+'"><i class="dot" style="background:'+colorOf(pk)+'"></i>'+(lt?'⚠ ':'')+'<span data-pcard="'+esc(d.p.name)+'">'+esc(d.p.name)+'</span>'+hostMark(d.p.name)+(gL?' <span class="msg" style="font-weight:400">(se fue)</span>':'')+turnHtml(d.p)+'</td>'+tds+'<td class="n'+capCls(tot,capOf(viewSid))+'">'+fmt(tot)+(capOf(viewSid)?' / '+fmt(capOf(viewSid)):'')+' ml</td></tr>';
     }).join('');
     var sl=el.scrollLeft,atEnd=!el.dataset.init||(el.scrollWidth-el.clientWidth-sl<40);
+    if(goneN)body+='<tr><td class="name" style="border-bottom:0"><button class="lnk" type="button" id="mxGone">'+(mxGoneShow?'🙈 Ocultar a los que se fueron':'👋 '+goneN+(goneN===1?' persona ya se fue':' personas ya se fueron')+' · mostrar')+'</button></td><td colspan="'+(cols+1)+'" style="border-bottom:0"></td></tr>';
     el.innerHTML='<table><thead>'+head+'</thead><tbody>'+body+'</tbody></table>';
     el.scrollLeft=atEnd?el.scrollWidth:sl;el.dataset.init='1';
+    if($('mxGone'))$('mxGone').onclick=function(){mxGoneShow=!mxGoneShow;renderMatrix();};
   }
   function renderEditor(){
     var el=$('editor'),l=editing?getLog(editing):null;
