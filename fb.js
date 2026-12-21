@@ -29,7 +29,7 @@
     '#fbgate{position:fixed;inset:0;z-index:100;background:var(--bg,#eef2f3);display:flex;align-items:center;justify-content:center;padding:24px}' +
     '#fbgate .g{max-width:380px;width:100%;background:var(--surf,#fff);border:1px solid var(--line,#d3dde0);border-radius:16px;padding:28px 24px;text-align:center;font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--ink,#14262b)}' +
     '#fbgate h1{font-size:26px;margin:0 0 4px}#fbgate p{color:var(--mut,#5d7176);margin:8px 0 18px;line-height:1.45}' +
-    '#fbgate button{font:600 16px "IBM Plex Sans",system-ui,sans-serif;padding:12px 18px;border-radius:10px;border:0;background:var(--acc,#0b6e7f);color:#fff;cursor:pointer;width:100%;margin-top:8px}' +
+    '#fbgate button{font:600 16px "IBM Plex Sans",system-ui,sans-serif;padding:12px 18px;border-radius:10px;border:0;background:var(--acc,#0b6e7f);color:var(--acc-ink,#fff);cursor:pointer;width:100%;margin-top:8px}' +
     '#fbgate a{display:block;text-decoration:none}#fbgate button.s{background:transparent;color:var(--mut,#5d7176);border:1px solid var(--line,#d3dde0)}' +
     '#memModal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 12px calc(env(safe-area-inset-bottom,0px) + 16px)}' +
     '#memModal .mc{background:var(--surf,#fff);border-radius:12px;max-width:560px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--ink,#14262b)}' +
