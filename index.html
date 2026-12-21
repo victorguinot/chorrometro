@@ -200,7 +200,6 @@ body.screen .bn-s{font-size:26px}
 body.screen .bn-bar{height:8px}
 body.screen .bn-turno{animation:bnIn .35s ease-out,bnPulse 1.6s ease-in-out .35s 4}
 @keyframes bnPulse{50%{box-shadow:0 0 0 14px color-mix(in srgb,var(--warn) 35%,transparent),0 10px 30px rgba(0,0,0,.35)}}
-@media (prefers-reduced-motion:reduce){.bn,.bn-turno{animation:none!important}.bn-bar{animation:none;display:none}}
 .turn{display:block;font-size:12px;font-weight:500;color:var(--mut);margin-top:2px;padding-left:15px}
 .turn.late-t{color:var(--warn)}
 td.capw{color:var(--warn);font-weight:500}
@@ -471,6 +470,9 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 .tv-tick span{color:#c9d6dc}.tv-tick em{color:#8fa3ad;font-style:normal}
 .tv-empty{display:flex;align-items:center;justify-content:center;font-size:1.6em;color:#8fa3ad;text-align:center;padding:2em}
 @media (max-aspect-ratio:1/1){#tv{font-size:clamp(13px,3.4vw,26px)}.tv-main{grid-template-columns:1fr;grid-auto-rows:min-content;overflow:auto}.tv-kpi{flex-direction:row;flex-wrap:wrap}.tv-k b{font-size:2.2em}.tv-top{flex-wrap:wrap;white-space:normal;row-gap:.3em;padding-right:2.4em}.tv-top .tv-sp{display:none}.tv-top .tv-x{position:absolute;top:.5em;right:.6em;font-size:1.3em}}
+/* «Reducir movimiento»: sin animaciones ni transiciones en toda la app; lo que avisaban moviéndose queda marcado en fijo */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.bn-bar,.tv-cel .cf{display:none}.tv-row.tv-new{background:rgba(255,200,60,.16);border-radius:.3em}}
 </style>
 </head>
 <body>
@@ -557,6 +559,14 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 <script>
 (function(){
+  /* «Reducir movimiento» del sistema: se consulta en cada uso, por si se cambia con la app abierta */
+  var rmMQ=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+  function RM(){return !!(rmMQ&&rmMQ.matches);}
+  function SMO(){return RM()?'auto':'smooth';}
+  /* sin movimiento, lo que no cabe en la TV pasa por páginas (una cada 8 s) en vez de deslizarse */
+  function rmPage(el,kids,v){if(!kids.length)return;var L=v?'offsetTop':'offsetLeft',S=v?'offsetHeight':'offsetWidth',b=kids[0][L],view=v?el.clientHeight:el.clientWidth-2*b,st=[0];
+    kids.forEach(function(k){var o=k[L]-b,l=st[st.length-1];if(o>l&&o+k[S]-l>view)st.push(o);});
+    var p=st[Math.floor(Date.now()/8000)%st.length];if(v)el.scrollTop=p;else el.scrollLeft=p;}
   var KEY='fichajes-v1';
   var AMOUNTS=[0.25,0.5,0.75,1,1.25,1.5];
   var rtOpen=false,rtDraft=null,renOpen=false,delSessions=[],delPending=null,schOpen=false,schWarn=null,schKey=null;
@@ -962,7 +972,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function openRonda(ids){
     if(curTab!=='chill')setTab('chill');
     multiOpen=true;MS={};MT=null;ids.forEach(function(id){MS[id]={on:true,amt:usualAmt(id)};});
-    renderForm();var mb=$('multiBox');if(mb)setTimeout(function(){mb.scrollIntoView({block:'center',behavior:'smooth'});},50);
+    renderForm();var mb=$('multiBox');if(mb)setTimeout(function(){mb.scrollIntoView({block:'center',behavior:SMO()});},50);
   }
   $('nextBox').onclick=function(){nbMin=!nbMin;try{localStorage.setItem('fichajes-nbmin',nbMin?'1':'0');}catch(e){}renderNext();};
   setInterval(renderNext,15000);
@@ -1040,7 +1050,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if($('rBtn'))$('rBtn').onclick=function(){renOpen=!renOpen;locOpen=false;renderSessionBar();if(renOpen&&$('rName'))$('rName').select();};
     if($('rGo')){$('rGo').onclick=renameLoc;$('rName').onkeydown=function(e){if(e.key==='Enter')renameLoc();};}
     if($('sWho'))renderStartWho();
-    if($('nBtn'))$('nBtn').onclick=function(){newOpen=!newOpen;renderSessionBar();if(newOpen)setTimeout(function(){var e=$('sStart');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},50);};
+    if($('nBtn'))$('nBtn').onclick=function(){newOpen=!newOpen;renderSessionBar();if(newOpen)setTimeout(function(){var e=$('sStart');if(e)e.scrollIntoView({block:'center',behavior:SMO()});},50);};
     if($('sEnd'))$('sEnd').onclick=endSession;
     if($('sReo'))$('sReo').onclick=function(){reopenChill(viewSid);};
     if($('schBtn'))$('schBtn').onclick=function(){schOpen=!schOpen;schWarn=null;renderSessionBar();};
@@ -1236,7 +1246,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     el.className='mycd'+(r<0?' late':(r<5*60000?' warn':''));
     el.innerHTML=(r<0?'<span class="l">⏰ ¡Te toca! Vas con retraso</span><b>+'+t+'</b>':'<span class="l">⏳ Tu próximo chorro en</span><b>'+t+'</b>')+'<s><i style="width:'+(frac*100).toFixed(1)+'%"></i></s><span class="sub">'+(r<0?'Te tocaba a las ':'Te toca a las ')+hhmm(due)+'</span>'+
       (function(){var F=futureLogs(me.id);return F.length?'<button class="lnk" type="button" data-fixf="'+F[0].id+'" style="display:block;margin:6px auto 0;color:#f1c94a">⚠️ Tienes '+(F.length===1?'un chorro apuntado':F.length+' chorros apuntados')+' en el futuro ('+new Date(F[0].ts).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'). Toca para corregirlo.</button>':'';})();
-    var fx=el.querySelector('[data-fixf]');if(fx)fx.onclick=function(){editing=fx.dataset.fixf;delLog=false;renderMatrix();renderEditor();var e=$('editor')||document.querySelector('.editor');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'center'});};}
+    var fx=el.querySelector('[data-fixf]');if(fx)fx.onclick=function(){editing=fx.dataset.fixf;delLog=false;renderMatrix();renderEditor();var e=$('editor')||document.querySelector('.editor');if(e&&e.scrollIntoView)e.scrollIntoView({behavior:SMO(),block:'center'});};}
   setInterval(myCdTick,1000);
   function quickBtns(ua){var l=[0.5,0.75,1];if(l.indexOf(ua)<0){l.push(ua);l.sort(function(x,y){return x-y;});}return l.map(function(a){return '<button type="button" class="'+(a===ua?'p':'s')+' qbtn" data-qa="'+a+'">'+fmt(a)+' ml</button>';}).join('');}
   function wireQuick(){document.querySelectorAll('#quickRow [data-qa]').forEach(function(b){b.onclick=function(){var me=myPerson();if(!me||addBusy)return;var a=parseFloat(b.dataset.qa);sel=me.id;selTouched=true;$('who').value=me.id;updWhoLoc();whenDirty=false;$('when').value=localInput(Date.now());$('amt').innerHTML=amtOptions(a);amtTouched=true;clearWarn();$('addLog').click();};});}
@@ -1281,7 +1291,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if($('myChBtn'))$('myChBtn').onclick=function(){myChOpen=!myChOpen;renderForm();};
     if($('myLogsBtn'))$('myLogsBtn').onclick=function(){var me=myPerson();if(me)openPLogs(me.id);};
     if($('myCh'))loadMyCh();
-    if($('multiBtn'))$('multiBtn').onclick=function(){multiOpen=!multiOpen;if(multiOpen){MS={};MT=null;}renderForm();if(multiOpen&&$('multiBox'))$('multiBox').scrollIntoView({block:'nearest',behavior:'smooth'});};
+    if($('multiBtn'))$('multiBtn').onclick=function(){multiOpen=!multiOpen;if(multiOpen){MS={};MT=null;}renderForm();if(multiOpen&&$('multiBox'))$('multiBox').scrollIntoView({block:'nearest',behavior:SMO()});};
     if($('multiBox'))renderMulti();
     $('bulkBtn').onclick=function(){bulkOpen=!bulkOpen;bulkPlan=null;renderForm();if(bulkOpen&&$('bulkTx'))$('bulkTx').focus();};
     if($('bulkTx')){$('bulkTx').oninput=function(){bulkText=this.value;bulkPlan=null;$('bulkPrev').innerHTML='';};$('bulkChk').onclick=bulkCheck;if(bulkPlan)bulkShow();}
@@ -1531,7 +1541,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(why.length&&!oddHide[l.id])out.push({l:l,p:p,why:why});});
     if(!out.length){b.innerHTML='';return;}
     b.innerHTML='<div class="oddw"><b>⚠️ '+out.length+(out.length===1?' chorro raro':' chorros raros')+'</b> · revísalos'+out.map(function(o){return '<div class="oddr"><button class="s" data-odd="'+o.l.id+'" type="button">'+esc(o.p?o.p.name:'?')+' · '+dmy(o.l.ts)+' '+hhmm(o.l.ts)+' · '+fmt(o.l.amt)+' ml</button><span>'+o.why.join(', ')+'</span><button class="lnk" data-oddok="'+o.l.id+'" type="button" title="Está bien">Está bien</button></div>';}).join('')+'</div>';
-    b.querySelectorAll('[data-odd]').forEach(function(x){x.onclick=function(){editing=x.dataset.odd;delLog=false;renderMatrix();renderEditor();var e=$('editor');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});};});
+    b.querySelectorAll('[data-odd]').forEach(function(x){x.onclick=function(){editing=x.dataset.odd;delLog=false;renderMatrix();renderEditor();var e=$('editor');if(e)e.scrollIntoView({block:'center',behavior:SMO()});};});
     b.querySelectorAll('[data-oddok]').forEach(function(x){x.onclick=function(){oddHide[x.dataset.oddok]=1;renderOdd();};});}
   var mxGoneShow=false;
   function renderMatrix(){
@@ -1952,7 +1962,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         var cityName=function(c){var nm=R.order.filter(function(l,i){return cA[i]===c&&pm(l).lat2==null;})[0];var tr=R.order.map(function(l,i){var m=pm(l);if(m.lat2==null)return null;return cA[i]===c?(m.addr||''):(cB[i]===c?(m.addr2||''):null);}).filter(function(x){return x;})[0];return tr?tr.split(',')[0]:(nm||'');};
         var multi=ord.length>1;
         box.innerHTML=multi?'<div class="rmulti">'+ord.map(function(c,j){return (j?'<div class="rconn" id="rconn'+j+'"></div>':'')+'<div class="rpane"><div class="rpt" id="rpt'+c+'">📍 '+esc(cityName(c))+'</div><div class="rmap" id="rmap'+c+'"></div></div>';}).join('')+'</div>':'<div class="rmap" id="rmap'+ord[0]+'" style="height:320px"></div>';
-        var M={};ord.forEach(function(c){var map=Lf.map('rmap'+c,{scrollWheelZoom:false,attributionControl:!multi||c===ord[ord.length-1]});routeMap.push(map);M[c]=map;
+        var M={};ord.forEach(function(c){var map=Lf.map('rmap'+c,{zoomAnimation:!RM(),fadeAnimation:!RM(),markerZoomAnimation:!RM(),inertia:!RM(),scrollWheelZoom:false,attributionControl:!multi||c===ord[ord.length-1]});routeMap.push(map);M[c]=map;
           Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',maxZoom:19,className:'osmT'}).addTo(map);});
         var conn={};function cKey(x,y){var i=ord.indexOf(x),j=ord.indexOf(y);return Math.max(i,j);}
         R.order.forEach(function(l,i){var m=pm(l);if(m.lat2==null)return;if(cA[i]===cB[i]){addTrip(M[cA[i]],m,l);return;}
@@ -2211,10 +2221,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function tkLoc(l){var p=pById(l.pid),se=sess(viewSid);return (p&&se?plocAt(p,se,l.ts):'')||l.loc||'';}
   function tvSetTick(items,live,now){var tk=$('tvTk');
     if(!items){tk.innerHTML='';tvTkSig='';return;}
-    var sig=(live?'1':'0')+items.map(function(l){return l.id+'|'+name(l.pid)+'|'+l.amt+'|'+tkLoc(l);}).join(',');
+    var sig=(live?'1':'0')+(RM()?'q':'')+items.map(function(l){return l.id+'|'+name(l.pid)+'|'+l.amt+'|'+tkLoc(l);}).join(',');
     if(sig!==tvTkSig){tvTkSig=sig;
       var one=items.length?items.map(function(l){var lc=tkLoc(l);return '<span>💧 <b>'+esc(name(l.pid))+'</b> '+fmt(l.amt)+' ml'+(lc?' · 📍 '+esc(lc):'')+' <em data-ts="'+l.ts+'"></em></span>';}).join(''):'<span>Esperando el primer chorro…</span>';
-      tk.innerHTML='<div class="tv-trk">'+one+one+'</div>';
+      tk.innerHTML='<div class="tv-trk">'+one+(RM()?'':one)+'</div>';tk.scrollLeft=0;
       var tr=tk.firstChild;requestAnimationFrame(function(){var w=tr.scrollWidth/2;tr.style.setProperty('--d',Math.max(15,w/90)+'s');});}
     tk.querySelectorAll('em[data-ts]').forEach(function(e){var t=+e.dataset.ts;e.textContent=live?'hace '+dur(now-t):hhmm(t);});}
   /* 🎧 Modo DJ: la TV va alternando sola entre ranking, mapa de dónde está cada uno y la última ronda */
@@ -2236,7 +2246,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(!geo.length){$('tvMain').innerHTML='<div class="tv-fade tv-mapw nomap">'+list+'</div>';return;}
     $('tvMain').innerHTML='<div class="tv-fade tv-mapw"><div class="tv-card tv-mapc"><div id="tvMapD"></div></div>'+list+'</div>';
     needLeaflet().then(function(){var Lf=window.L,el=$('tvMapD');if(!el||!tvOn)return;
-      var map=Lf.map(el,{zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,keyboard:false});tvMapO=map;
+      var map=Lf.map(el,{zoomAnimation:!RM(),fadeAnimation:!RM(),markerZoomAnimation:!RM(),inertia:!RM(),zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,keyboard:false});tvMapO=map;
       Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19,className:'osmT'}).addTo(map);
       var b=[];geo.forEach(function(q){b.push([q.lat,q.lng]);Lf.marker([q.lat,q.lng],{icon:Lf.divIcon({className:'tv-pin',html:'<div><b>'+esc(q.x.loc)+' · '+q.x.names.length+'</b><span>'+q.x.names.map(esc).join(', ')+'</span></div>',iconSize:null})}).addTo(map);});
       if(b.length===1)map.setView(b[0],15);else map.fitBounds(b,{padding:[90,90],maxZoom:16});
@@ -2254,7 +2264,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
   function loc0(R){var l=R[0]&&R[0].loc;return R.every(function(x){return x.loc===l;})?l:'';}
   /* listas largas de la TV: si no caben, bajan y suben solas despacio (posición según el reloj, así no se reinicia al refrescar) */
-  setInterval(function(){if(!tvOn)return;var t=Date.now()/1000;document.querySelectorAll('.tv-scroll').forEach(function(el){var mx=el.scrollHeight-el.clientHeight;if(mx<4){el.scrollTop=0;el.classList.remove('mv');return;}el.classList.add('mv');
+  setInterval(function(){if(!tvOn)return;var t=Date.now()/1000,rm=RM(),trk=rm&&document.querySelector('#tvTk .tv-trk');if(trk)rmPage(trk.parentNode,[].slice.call(trk.children),false);document.querySelectorAll('.tv-scroll').forEach(function(el){var mx=el.scrollHeight-el.clientHeight;if(mx<4){el.scrollTop=0;el.classList.remove('mv');return;}if(rm){el.classList.remove('mv');rmPage(el,[].slice.call(el.firstElementChild.children),true);return;}el.classList.add('mv');
     var sp=25,run=mx/sp,pause=4,per=2*(run+pause),ph=t%per,y;if(ph<pause)y=0;else if(ph<pause+run)y=(ph-pause)*sp;else if(ph<2*pause+run)y=mx;else y=mx-(ph-2*pause-run)*sp;
     y=Math.max(0,Math.min(mx,y));var e=y/mx,ease=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;el.scrollTop=ease*mx;});},50);
   /* 🏠 Mi casa: quién entra y sale de casa del organizador (solo lo ve y lo usa él) */
@@ -2489,7 +2499,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(!canWrite){say('Solo tienes acceso de lectura.');return;}
       if(db&&!isOwner&&!isActive(viewSid)){say('Las liadas terminadas solo se pueden consultar.');return;}
       editing=t.dataset.edit;delLog=false;renderMatrix();renderEditor();
-      var ed=$('editor');if(ed&&ed.scrollIntoView)ed.scrollIntoView({block:'nearest',behavior:'smooth'});
+      var ed=$('editor');if(ed&&ed.scrollIntoView)ed.scrollIntoView({block:'nearest',behavior:SMO()});
     }
   });
   $('copyCsv').onclick=function(){
@@ -3194,7 +3204,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   try{new MutationObserver(function(){setTimeout(fixMaps,200);}).observe(document.body,{attributes:true,attributeFilter:['class']});}catch(e){}
   function asUser(){if(document.body.classList.contains('screen')){asPause=Date.now()+12000;asPos=window.scrollY;}}
   ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){window.addEventListener(ev,asUser,{passive:true});});
-  if(!window.matchMedia||!window.matchMedia('(prefers-reduced-motion: reduce)').matches)asRAF=requestAnimationFrame(asStep);
+  if(!RM())asRAF=requestAnimationFrame(asStep);
   /* resumen para compartir */
   var DK={bg:'#0f1a1d',surf:'#162327',ink:'#e3eef0',mut:'#8fa6ab',line:'#2a3d42',acc:'#4fc0d3',warn:'#ef8a74'};
   var DKC=['#3b82f6','#fb923c','#22c55e','#ef4444','#a855f7','#eab308','#06b6d4','#ec4899'];
@@ -3310,7 +3320,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var raf=null;
     function play(){return new Promise(function(res){if(raf)cancelAnimationFrame(raf);var t0=performance.now();(function f(now){var t=now-t0;draw(t);if(t<TOT)raf=requestAnimationFrame(f);else{raf=null;res();}})(t0);});}
     draw(0);
-    return {c:c,play:play,stop:function(){if(raf)cancelAnimationFrame(raf);raf=null;}};
+    return {c:c,play:play,end:function(){draw(TOT);},stop:function(){if(raf)cancelAnimationFrame(raf);raf=null;}};
   }
   function setupAnim(m,se){
     var box=document.createElement('div');box.className='sm-anim';box.innerHTML='<h4>Clasificación histórica: antes → después</h4><div class="empty">Calculando…</div>';
@@ -3321,7 +3331,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var A=animCanvas(d);box.innerHTML='<h4>Clasificación histórica: antes → después</h4>';box.appendChild(A.c);
       var bt=document.createElement('div');bt.className='sm-btns';bt.innerHTML='<button class="s" id="anRe">▶ Repetir</button><button class="p" id="anVid">Guardar vídeo</button>';box.appendChild(bt);
       var msg=document.createElement('div');msg.className='msg';box.appendChild(msg);
-      A.play();
+      if(RM())A.end();else A.play();
       $('anRe').onclick=function(){A.play();};
       $('anVid').onclick=function(){
         if(!A.c.captureStream||!window.MediaRecorder){msg.textContent='Este navegador no puede grabar vídeo. Haz una grabación de pantalla mientras se reproduce.';return;}
@@ -3523,7 +3533,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     m.innerHTML='<div class="sm-card"><div class="sm-head"><b>🔔 Avisos en el móvil</b><button class="s" id="pnX" type="button">Cerrar</button></div>'+(myAcct?'':'<div class="msg" style="margin:0 0 8px;color:#f1c94a">Antes vincula tu cuenta a tu nombre, para saber de quién son tus chorros.</div>')+body+
       '<div class="cfgRow" style="margin-top:8px"><button class="lnk" id="pnCfg" type="button">⚙️ Elegir qué avisos</button><button class="lnk" id="pnLater" type="button">Ahora no</button><button class="lnk" id="pnNever" type="button">No volver a preguntar</button></div></div>';
     $('pnX').onclick=function(){snooze(1);};$('pnLater').onclick=function(){snooze(3);};$('pnNever').onclick=function(){snooze(-1);};
-    $('pnCfg').onclick=function(){close();var t=document.querySelector('#tabs [data-tab="cfg"]');if(t)t.click();setTimeout(function(){var b=$('pushBox');if(b)b.scrollIntoView({behavior:'smooth',block:'center'});},300);};
+    $('pnCfg').onclick=function(){close();var t=document.querySelector('#tabs [data-tab="cfg"]');if(t)t.click();setTimeout(function(){var b=$('pushBox');if(b)b.scrollIntoView({behavior:SMO(),block:'center'});},300);};
     if($('pnOn'))$('pnOn').onclick=function(){var b=this;b.disabled=true;$('pnMsg').textContent='Pidiendo permiso…';
       P.enable(Object.assign({person:myAcct||''},pushPrefs||{})).then(function(){pushPrefs=Object.assign(pushPrefs||{},{person:myAcct||''});close();say('🔔 ¡Avisos activados en este móvil! Puedes elegir cuáles en Ajustes.');if(curTab==='cfg')renderPush();},function(e){b.disabled=false;$('pnMsg').textContent=(e&&e.message)||String(e);pushChip();});};
   }
@@ -3867,7 +3877,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     box.querySelectorAll('[data-pled]').forEach(function(b){b.onclick=function(){plOpen=b.dataset.pled;plSearch={};renderPlaces();};});
     box.querySelectorAll('[data-plown]').forEach(function(b){b.onclick=function(){var k=b.dataset.plown,nm=b.dataset.n,m=placesMeta[k]||{};b.disabled=true;
       db.doc('places/'+k).set({name:m.name||nm,owners:[nm],type:m.type||'casa',at:Date.now()},{merge:true}).then(function(){m.owners=[nm];if(!m.type)m.type='casa';placesMeta[k]=m;logAct({act:'place',sid:'_',what:(m.name||k)+': dueño '+nm});renderPlaces();},function(e){b.disabled=false;fail(e);});};});
-    box.querySelectorAll('[data-plgo]').forEach(function(b){b.onclick=function(){plOpen=b.dataset.plgo;plSearch={};renderPlaces();setTimeout(function(){var x=$('plX');if(x)x.scrollIntoView({block:'start',behavior:'smooth'});},60);};});
+    box.querySelectorAll('[data-plgo]').forEach(function(b){b.onclick=function(){plOpen=b.dataset.plgo;plSearch={};renderPlaces();setTimeout(function(){var x=$('plX');if(x)x.scrollIntoView({block:'start',behavior:SMO()});},60);};});
     if(plOpen){var o=L.filter(function(x){return x.k===plOpen;})[0];if(o)bindPlEdit(o);}
     drawMap(L);
   }
@@ -3954,7 +3964,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var mx=Math.max.apply(null,pts.map(function(o){return o[plMetric]||0;}).concat([1e-9])),unit={ml:' ml',n:' chorros',nch:' visitas',h:' h'}[plMetric];
       el.style.height='auto';el.style.border='0';
       el.innerHTML=multi?'<div class="rmulti">'+ord.map(function(c,j){return (j?'<div class="rconn" id="pconn'+j+'"></div>':'')+'<div class="rpane"><div class="rpt" id="ppt'+c+'">📍 …</div><div class="rmap" id="pmap'+c+'" style="height:340px"></div></div>';}).join('')+'</div>':'<div class="rmap" id="pmap'+ord[0]+'" style="height:360px"></div>';
-      var M={},B={};ord.forEach(function(c){var map=Lf.map('pmap'+c,{scrollWheelZoom:false,attributionControl:!multi||c===ord[ord.length-1]});plMapObj.push(map);M[c]=map;B[c]=[];
+      var M={},B={};ord.forEach(function(c){var map=Lf.map('pmap'+c,{zoomAnimation:!RM(),fadeAnimation:!RM(),markerZoomAnimation:!RM(),inertia:!RM(),scrollWheelZoom:false,attributionControl:!multi||c===ord[ord.length-1]});plMapObj.push(map);M[c]=map;B[c]=[];
         Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',maxZoom:19,className:'osmT'}).addTo(map);});
       var conn={},heat={};
       items.forEach(function(it){var o=it.o,m=o.meta,v=o[plMetric]||0,nm=o.meta.name||o.name,tip=' · '+fmt(Math.round(v*10)/10)+unit;
@@ -3981,7 +3991,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var b=e.target.closest?e.target.closest('button'):null;if(!b||!b.dataset.hv)return;
     var sid=b.dataset.hv;follow=isActive(sid);setView(sid);
     $('histBox').hidden=true;$('histBtn').textContent='Historial';
-    $('matrix').scrollIntoView({block:'start',behavior:'smooth'});
+    $('matrix').scrollIntoView({block:'start',behavior:SMO()});
   };
   function reopenChill(sid){
     var se=sess(sid);if(!se||!db||isActive(sid))return;if(!isOwner){say('Solo el organizador puede reabrir una liada.');return;}var oldEnd=se.end,now=Date.now();
