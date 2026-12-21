@@ -1268,6 +1268,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       '<label for="amt">Cantidad</label><select id="amt">'+amtOptions(ka)+'</select>'+
       '<button class="p'+(warnKey&&!addBusy?' warnbtn':'')+'" id="addLog"'+(addBusy?' disabled':'')+'>'+(addBusy?'Registrando…':(warnKey?(warnLabel||'⚠ Peligro'):'Registrar chorro'))+'</button><div class="msg" id="logMsg"></div>'+
       (!PE&&isActive(viewSid)&&(!db||can('log'))?'<button class="s multibtn" id="multiBtn" type="button">'+(multiOpen?'Cerrar multichorro':'👥 Multichorro: varios a la vez')+'</button>'+(multiOpen?'<div class="bulk" id="multiBox"></div>':''):'')+
+      (myPerson()&&canSay('log')?'<button class="lnk" id="myLogsBtn" type="button" style="display:block">✏️ Mis chorros de esta liada (editar y rellenar huecos)</button>':'')+
       (db&&myId?'<button class="lnk" id="myChBtn" type="button">'+(myChOpen?'Cerrar mis cambios':'↶ Mis últimos chorros y cambios (borrar rápido)')+'</button>'+(myChOpen?'<div class="bulk" id="myCh"><div class="msg" style="margin:0">Cargando…</div></div>':''):'')+
       '<button class="lnk" id="bulkBtn" type="button">'+(bulkOpen?'Cerrar carga rápida':'⚡ Carga rápida de varios chorros')+'</button>'+
       (bulkOpen&&sel!=='__new'?'<div class="bulk"><div class="msg" style="margin:0">Chorros sin apuntar de <b>'+esc(name(sel))+'</b>. Uno por línea (o separados por comas): cantidad y hora. Para otro día, pon una línea <b>D+1</b>, <b>D+2</b>… (o la fecha, <b>10/11</b>) y los de debajo irán a ese día; también vale en la misma línea: <b>D+2 1 18:00</b>.</div><textarea id="bulkTx" placeholder="0,75 21:30&#10;1 22:15&#10;D+1&#10;0,5 13:40&#10;1 18:00">'+esc(bulkText)+'</textarea><button class="s" id="bulkChk" type="button">Revisar</button><div id="bulkPrev"></div></div>':'');
@@ -1277,6 +1278,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     $('meBtn').onclick=function(){myPick=name(sel);scLabel();try{localStorage.setItem('fichajes-me',myPick);}catch(e){}selTouched=false;var pk=myPick;if(db&&myId){db.doc('accounts/'+myId).set({name:pk,at:Date.now()}).then(function(){showUndo('Hecho: tu cuenta queda vinculada a '+pk+'. Saldrás preseleccionado y tus registros aparecerán como '+pk+' en todos tus dispositivos.',null);},function(){showUndo('Guardado solo en este dispositivo: saldrás como '+pk+'.',null);});}else showUndo('Hecho: saldrás como '+pk+' en este dispositivo.',null);};
     $('when').oninput=function(){whenDirty=true;};
     if($('myChBtn'))$('myChBtn').onclick=function(){myChOpen=!myChOpen;renderForm();};
+    if($('myLogsBtn'))$('myLogsBtn').onclick=function(){var me=myPerson();if(me)openPLogs(me.id);};
     if($('myCh'))loadMyCh();
     if($('multiBtn'))$('multiBtn').onclick=function(){multiOpen=!multiOpen;if(multiOpen){MS={};MT=null;}renderForm();if(multiOpen&&$('multiBox'))$('multiBox').scrollIntoView({block:'nearest',behavior:'smooth'});};
     if($('multiBox'))renderMulti();
