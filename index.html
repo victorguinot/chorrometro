@@ -1806,14 +1806,51 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     },function(e){m.innerHTML='<div class="wr-sl wr-c0"><div class="wr-t">No se pudo cargar: '+esc(e&&e.message||String(e))+'</div><button class="wr-go" type="button" onclick="this.parentNode.parentNode.hidden=true">Cerrar</button></div>';});
   }
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wrap]');if(b){e.stopPropagation();openWrapped(b.dataset.wrap);}},true);
+  /* ✏️ Edición rápida de los chorros de una persona: todos sus chorros de la liada, editables, y propuestas en los huecos */
+  function pGaps(p,se,L){var I=(cfg.min||60)*60000,now=Date.now(),end=Math.min(se.end||now,p.gone||now),out=[];
+    var pts=L.map(function(l){return l.ts;});var a0=Math.max(p.at||se.start,se.start);
+    var seg=[a0].concat(pts).concat([end]);
+    for(var i=0;i<seg.length-1;i++){var a=seg[i],b=seg[i+1],G=b-a,first=i===0,last=i===seg.length-2;
+      /* huecos claros: más de 1,6 veces el intervalo entre dos tomas; al principio y al final se deja un intervalo de margen */
+      var eff=G-(first?I*0.5:0)-(last?I:0);if(eff<I*0.6||G<I*1.6)continue;
+      var n=Math.max(1,Math.round(G/I)-(last?1:first?0:1));if(first&&!pts.length)n=Math.max(1,Math.floor(G/I));
+      for(var k=1;k<=n;k++){var t=first&&i===0&&!pts.length?a+k*I-I/2:a+k*G/(n+(last?0.5:1));if(last)t=a+k*I;if(t>=end-I*0.3||t<=a+I*0.3)continue;
+        if(!presentAt(p,se,t))continue;out.push({ts:Math.round(t/60000)*60000,gap:G,from:a,to:b});}}
+    return out;}
+  function openPLogs(pid){var m=$('shareModal'),se=sess(viewSid),p=pById(pid);if(!se||!p)return;
+    var ua=usualAmt(pid),busy=false;
+    var close=function(){m.hidden=true;m.innerHTML='';};
+    var draw=function(){p=pById(pid);if(!p){close();return;}var L=state.logs.filter(function(l){return l.pid===pid;}).sort(function(a,b){return a.ts-b.ts;});
+      var G=pGaps(p,se,L),tot=L.reduce(function(a,l){return a+l.amt;},0),rows=[];
+      L.forEach(function(l){rows.push({t:l.ts,l:l});});G.forEach(function(g,i){rows.push({t:g.ts,g:g,i:i});});rows.sort(function(a,b){return a.t-b.t;});
+      var dur=function(ms){var h=Math.floor(ms/3600000),mi=Math.round(ms/60000)%60;return (h?h+' h ':'')+(mi?mi+' min':'');};
+      m.hidden=false;m.innerHTML='<div class="sm-card"><div class="sm-head"><b>✏️ Chorros de '+esc(p.name)+'</b><button class="s" id="plX" type="button">Cerrar</button></div>'+
+        '<div class="msg" style="margin:0 0 8px">'+L.length+' chorros · '+fmt(Math.round(tot*100)/100)+' ml · le toca cada '+(cfg.min||60)+' min. Cambia la hora o la cantidad y pulsa 💾; 🗑️ lo manda a Eliminados.</div>'+
+        (G.length?'<div class="cfgRow" style="margin:0 0 8px"><button class="w" id="plAll" type="button">💡 Añadir los '+G.length+' propuestos ('+fmt(ua)+' ml cada uno)</button></div>':'<div class="msg" style="margin:0 0 8px">✅ No hay huecos claros entre sus tomas.</div>')+
+        '<div id="plRows">'+rows.map(function(r){
+          if(r.l)return '<div class="plr" style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="datetime-local" data-plt="'+r.l.id+'" value="'+localInput(r.l.ts)+'" style="flex:1;min-width:0"><select data-pla="'+r.l.id+'" style="width:auto">'+amtOptions(r.l.amt)+'</select><button class="s" type="button" data-pls="'+r.l.id+'" hidden style="width:auto">💾</button><button class="s" type="button" data-pld="'+r.l.id+'" style="width:auto" title="Borrar">🗑️</button></div>'+(r.l.loc?'':'');
+          return '<div class="plr" style="display:flex;gap:6px;align-items:center;margin:0 0 6px;padding:6px;border:1px dashed #d6a81c;border-radius:8px"><div style="flex:1;min-width:0"><div class="msg" style="margin:0 0 4px;color:#f1c94a">💡 Posible chorro · hueco de '+dur(r.g.gap)+' ('+hhmm(r.g.from)+'–'+hhmm(r.g.to)+')</div><input type="datetime-local" data-pgt="'+r.i+'" value="'+localInput(r.g.ts)+'" style="width:100%"></div><select data-pga="'+r.i+'" style="width:auto">'+amtOptions(ua)+'</select><button class="go" type="button" data-pgo="'+r.i+'" style="width:auto">➕</button></div>';}).join('')+'</div>'+
+        '<div class="msg" style="margin:10px 0 4px">➕ Añadir otro chorro</div><div style="display:flex;gap:6px;align-items:center"><input type="datetime-local" id="plNt" value="'+localInput(Date.now())+'" style="flex:1;min-width:0"><select id="plNa" style="width:auto">'+amtOptions(ua)+'</select><button class="go" id="plNo" type="button" style="width:auto">➕</button></div><div class="msg" id="plMsg" style="margin:6px 0 0"></div></div>';
+      $('plX').onclick=close;m.onclick=function(e){if(e.target===m)close();};
+      var tsOf=function(el){var t=new Date(el.value).getTime();return isNaN(t)?null:t;};
+      var after=function(pr,msg){busy=true;$('plMsg').textContent='Guardando…';return pr.then(function(){busy=false;if(msg)say(msg);setTimeout(draw,500);},function(e){busy=false;$('plMsg').textContent='';fail(e);setTimeout(draw,300);});};
+      m.querySelectorAll('[data-plt],[data-pla]').forEach(function(el){el.oninput=el.onchange=function(){var id=el.dataset.plt||el.dataset.pla,b=m.querySelector('[data-pls="'+id+'"]');if(b){b.hidden=false;b.className='go';}};});
+      m.querySelectorAll('[data-pls]').forEach(function(b){b.onclick=function(){if(busy)return;var id=b.dataset.pls,t=tsOf(m.querySelector('[data-plt="'+id+'"]')),a=parseFloat(m.querySelector('[data-pla="'+id+'"]').value);if(!t){say('Hora no válida.');return;}if(t>Date.now()+300000){say('Esa hora está en el futuro.');return;}after(opUpdateLog(id,{pid:pid,ts:t,amt:a}),'Chorro cambiado: '+hhmm(t)+' · '+fmt(a)+' ml.');};});
+      m.querySelectorAll('[data-pld]').forEach(function(b){b.onclick=function(){if(busy)return;b.disabled=true;after(opTrashLog(b.dataset.pld),'Chorro borrado (está en Eliminados).');};});
+      var add=function(list){if(busy||!list.length)return;after(Promise.all(list.map(function(x){return opAddLog(pid,x.ts,x.amt);})),list.length===1?'Añadido el chorro de las '+hhmm(list[0].ts)+'.':'Añadidos '+list.length+' chorros.');};
+      m.querySelectorAll('[data-pgo]').forEach(function(b){b.onclick=function(){var i=b.dataset.pgo,t=tsOf(m.querySelector('[data-pgt="'+i+'"]'));if(!t)return;add([{ts:t,amt:parseFloat(m.querySelector('[data-pga="'+i+'"]').value)}]);};});
+      if($('plAll'))$('plAll').onclick=function(){add(G.map(function(g,i){var t=tsOf(m.querySelector('[data-pgt="'+i+'"]'))||g.ts;return {ts:t,amt:parseFloat(m.querySelector('[data-pga="'+i+'"]').value)};}));};
+      $('plNo').onclick=function(){var t=tsOf($('plNt'));if(!t){say('Hora no válida.');return;}if(t>Date.now()+300000){say('Esa hora está en el futuro.');return;}add([{ts:t,amt:parseFloat($('plNa').value)}]);};
+    };
+    draw();}
   function openPerson(nm,only){
     if(!db)return;var m=$('shareModal'),k=canon(nm),oS=only&&sess(only);
-    m.onclick=function(e){if(e.target===m){m.hidden=true;m.innerHTML='';}};m.hidden=false;m.innerHTML='<div class="sm-card pcard"><div class="sm-head"><b id="pcN">'+esc(nm)+'</b>'+(isOwner?'<button class="s" id="pcEd" type="button" title="Editar nombre">✎ Nombre</button>':'')+'<button class="s" id="smClose">Cerrar</button></div>'+(only?'<div class="msg" style="margin:-4px 0 8px">Solo en <b>'+esc(oS?sTitle(oS):'esta liada')+'</b> · <button class="lnk" id="pcAll" type="button">Ver su total de todas las liadas</button></div>':'')+(isOwner?'<div id="pcBox" hidden style="margin:0 0 10px"><div style="display:flex;gap:6px"><input id="pcIn" maxlength="40" value="'+esc(nm)+'" style="flex:1"><button class="go" id="pcGo" type="button" style="width:auto">Guardar</button></div><div class="msg" style="margin:4px 0 0" id="pcMsg">Cambia el nombre en todas sus liadas, estadísticas y cuentas vinculadas.</div></div>':'')+'<div class="empty">Calculando…</div></div>';
+    m.onclick=function(e){if(e.target===m){m.hidden=true;m.innerHTML='';}};m.hidden=false;m.innerHTML='<div class="sm-card pcard"><div class="sm-head"><b id="pcN">'+esc(nm)+'</b>'+(isOwner?'<button class="s" id="pcEd" type="button" title="Editar nombre">✎ Nombre</button>':'')+'<button class="s" id="smClose">Cerrar</button></div>'+(only?'<div class="msg" style="margin:-4px 0 8px">Solo en <b>'+esc(oS?sTitle(oS):'esta liada')+'</b> · <button class="lnk" id="pcAll" type="button">Ver su total de todas las liadas</button>'+(only===viewSid&&canSay('log')?'<div style="margin-top:8px"><button class="go" id="pcLogs" type="button">✏️ Editar sus chorros</button></div>':'')+'</div>':'')+(isOwner?'<div id="pcBox" hidden style="margin:0 0 10px"><div style="display:flex;gap:6px"><input id="pcIn" maxlength="40" value="'+esc(nm)+'" style="flex:1"><button class="go" id="pcGo" type="button" style="width:auto">Guardar</button></div><div class="msg" style="margin:4px 0 0" id="pcMsg">Cambia el nombre en todas sus liadas, estadísticas y cuentas vinculadas.</div></div>':'')+'<div class="empty">Calculando…</div></div>';
     if($('pcEd')){$('pcEd').onclick=function(){var b=$('pcBox');b.hidden=!b.hidden;if(!b.hidden)$('pcIn').focus();};
       $('pcGo').onclick=function(){var nn=$('pcIn').value.trim().replace(/\s+/g,' ');if(!nn||nn===nm){$('pcBox').hidden=true;return;}$('pcMsg').textContent='Guardando…';
         var run=function(mg){$('pcMsg').textContent=mg?'Fusionando…':'Guardando…';renameGlobal(nm,nn,mg).then(function(){HIST=null;PNL=null;say((mg?'Fusionados: ':'Nombre cambiado: ')+nm+' → '+nn+(mg?'.':' en todas las liadas.'));openPerson(nn);},function(e){$('pcMsg').innerHTML=esc((e&&e.userMsg)||('No se pudo: '+(e&&e.message||e)))+(e&&e.clash?'<div style="margin-top:8px"><button class="go" id="pcMg" type="button">🔗 Fusionar '+esc(nm)+' con '+esc(nn)+'</button></div>':'');if($('pcMg'))$('pcMg').onclick=function(){this.disabled=true;run(true);};});};run(false);};}
     var close=function(){m.hidden=true;m.innerHTML='';};$('smClose').onclick=close;m.onclick=function(e){if(e.target===m)close();};
-    if($('pcAll'))$('pcAll').onclick=function(){openPerson(nm);};
+    if($('pcAll'))$('pcAll').onclick=function(){openPerson(nm);};if($('pcLogs'))$('pcLogs').onclick=function(){var pp=state.people.filter(function(x){return canon(x.name)===k;})[0];if(pp)openPLogs(pp.id);};
     loadAll().then(function(D){
       var S={};D.sess.forEach(function(se){S[se.id]=se;});
       var mine=D.people.filter(function(p){return p.name&&canon(p.name)===k&&S[p.sid]&&(!only||p.sid===only);}),rows=[],tot={ml:0,n:0,h:0},MC={},places={},plN={},plH={},hosted=0;
