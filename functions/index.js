@@ -300,6 +300,12 @@ exports.avisoCambios = onDocumentWritten({ document: 'activity/{id}', region: RE
     case 'back': T([a.pname], (w) => ['👋 ' + w + ' ha marcado que has vuelto', 'Vuelves a contar en la liada.']); break;
     case 'times': T([a.pname], (w) => ['🕒 ' + w + ' ha cambiado tus horas', 'Tu hora de llegada o de salida en la liada.']); break;
     case 'mymove': T(split(a.pname), (w) => ['📍 ' + w + ' te ha movido' + (a.loc ? ' a ' + a.loc : ''), 'Tus próximos chorros se apuntarán allí.']); break;
+    case 'loc': {
+      // «Cambiar ubicación» de la liada: a los que se movieron (o a todos los presentes si se mueve toda la liada)
+      let names = split(a.who);
+      if (!names.length && a.sid) { const ps = await db.collection('people').where('sid', '==', a.sid).get(); names = ps.docs.map((d) => d.data()).filter((x) => !x.gone && x.name).map((x) => x.name); }
+      T(names, (w) => ['📍 ' + w + ' te ha movido a ' + (a.loc || 'otro sitio'), (a.who ? '' : 'Toda la liada se ha movido' + (a.from ? ' desde ' + a.from : '') + '. ') + 'Tus próximos chorros se apuntarán allí.']); break;
+    }
     case 'rec': T([a.pname], (w) => ['📍 ' + w + ' ha cambiado tu recorrido', (Array.isArray(a.loc) ? a.loc.join(' → ') : a.loc || '') + '']); break;
     case 'pren': T([a.from, a.pname], (w) => ['✏️ ' + w + ' te ha cambiado el nombre', (a.from || '') + ' → ' + (a.pname || '') + (a.all ? ' en todas las liadas.' : ' en esta liada.')]); break;
     case 'merge': T([a.from, a.pname], (w) => ['🔗 ' + w + ' ha juntado dos personas', '«' + a.from + '» ahora es «' + a.pname + '»' + (a.n ? ' (' + a.n + ' chorros)' : '') + '.']); break;
