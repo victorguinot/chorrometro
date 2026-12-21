@@ -293,6 +293,7 @@ body.screen .legend{font-size:18px}
 button:disabled{opacity:.6;cursor:default}
 .chart{position:relative;margin-top:4px}
 .chart svg{display:block;width:100%;height:auto;max-height:70vh;overflow:visible}
+body:not(.screen) #ganttBox svg{max-height:none}
 .chart .hit{fill:transparent}
 .chart .hit:hover,.chart .hit.on{fill:var(--tint)}
 .chart .tip{position:absolute;pointer-events:none;background:var(--surf);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.18);z-index:3;min-width:140px;max-width:240px}
