@@ -2382,7 +2382,15 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function applyCut(){if(!db||myRole()!=='colab'||!viewSid){return;}var c=cutOf(viewSid,state.people.map(function(p){var q={};for(var k in p)q[k]=p[k];q.sid=viewSid;return q;}));
     if((CUT[viewSid]||null)!==c){if(c)CUT[viewSid]=c;else delete CUT[viewSid];patchSess();}
     if(!c)return;state.logs=state.logs.filter(function(l){return l.ts<=c;});state.people=cutPeople(state.people,c);}
-  function onData(){applyCut();try{histNameCheck();}catch(e){}setTimeout(afCheck,800);clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
+  /* 📍 se acabó un sitio: si ya no queda nadie en una ubicación (todos se movieron o se fueron), se anuncia */
+  var spotPrev={};
+  function spotCheck(){var se=sess(viewSid);if(!se||!isActive(se.id)||CUT[se.id]||!state.okP)return;var sp=nowSpots(se),cur=sp.map(function(x){return nrm(x.loc);}),pv=spotPrev[se.id];spotPrev[se.id]=cur;
+    if(!pv||!sp.length)return;var fin=[];pv.forEach(function(k){if(cur.indexOf(k)<0)fin.push(k);});if(!fin.length)return;
+    var nm={};(se.locs||[]).concat([].concat.apply([],state.people.map(function(p){return p.moves||[];}))).forEach(function(m){if(m&&m.loc)nm[nrm(m.loc)]=m.loc;});
+    var F=fin.map(function(k){return nm[k]||k;}).join(' y '),W=sp.map(function(x){return x.loc+' ('+x.names.length+')';}).join(', ');
+    if(tvOn)tvCel('📍 Se acabó '+esc(F),'','<span>Ya no queda nadie allí · ahora: '+esc(W)+'</span>',null,null,'loc');
+    else bigNote('new','<div class="bn-t">📍 Se acabó '+esc(F)+'</div><div class="bn-s">Ya no queda nadie allí. Ahora estáis en '+esc(W)+'.</div>');}
+  function onData(){applyCut();try{histNameCheck();}catch(e){}try{spotCheck();}catch(e){}setTimeout(afCheck,800);clearTimeout(rpT);rpT=setTimeout(function(){var se=sess(viewSid);if(db&&canWrite&&se&&state.people.length&&state.people.some(function(p){return (p.moves||[]).length;})||(se&&se.rpath))saveRpath(se);},1500);
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
     if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();
     freezeSlots();

@@ -243,6 +243,7 @@ exports.accesoPersonas = onDocumentWritten({ document: 'people/{id}', region: RE
   if (a && a.sid && b && JSON.stringify(a.moves || []) !== JSON.stringify(b.moves || [])) { try { await fixLocs(a.sid, id); } catch (e) { console.log('sitios', e.message); } }
   // 🏠 Mi casa: quien está en una liada en tu casa entra (y sale) solo
   if (a || b) { try { await casaSync(id, a, b); } catch (e) { console.log('casa', e.message); } }
+  if (a || b) { try { await sitioFin((b || a).sid); } catch (e) { console.log('sitio', e.message); } }
   // el acceso solo cambia si cambia el nombre o la liada de la persona (no con horas, sitios o salidas)
   if (!a || !b || a.name !== b.name || a.sid !== b.sid) await recomputeAccess(false);
 });
@@ -326,6 +327,36 @@ exports.avisoCambios = onDocumentWritten({ document: 'activity/{id}', region: RE
     await send(uid, P.tokens, { title, body: body || 'Pulsa para verlo.', tag: 'cambio-' + ev.params.id, url: URL });
   }
 });
+/* 📍 Se acabó un sitio: cuando ya no queda nadie en una ubicación de la liada (todos se han movido o se han ido)
+   se avisa a los que siguen en la liada. Se guarda en sessions/{sid}.liveLocs qué sitios tienen gente ahora. */
+async function sitioFin(sid) {
+  if (!sid) return;
+  const sref = db.doc('sessions/' + sid), now = Date.now();
+  const ps = (await db.collection('people').where('sid', '==', sid).get()).docs.map((d) => d.data());
+  const gone = await db.runTransaction(async (tx) => {
+    const sd = await tx.get(sref); if (!sd.exists) return null; const S = sd.data(); if (S.end || S.deleted) return null;
+    const here = {}; ps.forEach((p) => { if (p.gone || !p.name || (p.at && p.at > now + 60000)) return; const l = locAt(p, S, now); if (!l) return; const k = nrm(l); (here[k] = here[k] || { loc: l, n: [] }).n.push(p.name); });
+    const prev = S.liveLocs || null, cur = Object.keys(here).map((k) => here[k].loc).sort();
+    if (JSON.stringify(prev) === JSON.stringify(cur)) return null;
+    tx.update(sref, { liveLocs: cur });
+    if (!prev || !cur.length) return null; // primera vez o ya no queda nadie (eso es el final de la liada)
+    const ks = cur.map(nrm), fin = prev.filter((l) => !ks.includes(nrm(l)));
+    return fin.length ? { fin, here, S } : null;
+  });
+  if (!gone) return;
+  const where = Object.keys(gone.here).map((k) => gone.here[k]).sort((x, y) => y.n.length - x.n.length);
+  const title = '📍 Se acabó ' + gone.fin.join(' y ');
+  const body = 'Ya no queda nadie allí. Ahora estáis en ' + where.map((x) => x.loc + ' (' + x.n.length + ')').join(', ') + '.';
+  const names = [].concat(...where.map((x) => x.n));
+  const [accSnap, alSnap] = await Promise.all([db.collection('accounts').get(), db.doc('aliases/map').get()]);
+  const al = alSnap.exists ? alSnap.data() : {}; const canon = (n) => { const k = nrm(n); return al[k] ? nrm(al[k]) : k; };
+  const ks = names.map(canon), uids = [...new Set(accSnap.docs.filter((d) => d.data().name && ks.includes(canon(d.data().name))).map((d) => d.id))];
+  for (const uid of uids) {
+    const pd = await db.doc('push/' + uid).get(); if (!pd.exists) continue; const P = pd.data();
+    if (P.cambios === false || !(P.tokens || []).length) continue;
+    await send(uid, P.tokens, { title, body, tag: 'sitiofin-' + sid, url: URL });
+  }
+}
 /* 🏠 Mi casa automático: quien está en una liada en curso en una casa del organizador queda dentro de «Mi casa»
    (casa/{id} con by:'auto', pid y sid) y sale cuando se va, cambia de sitio o termina la liada. Misma idea que casaDerived() en la app. */
 async function casaHouses() {
