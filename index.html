@@ -394,7 +394,7 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 .msk{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px;border:0;background:none;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}.msk i{flex:none;width:28px;height:28px;box-sizing:border-box;border:2px solid var(--mut);border-radius:99px;font-style:normal;font-weight:700;line-height:24px;text-align:center;color:transparent}.msr.on .msk i{background:#1b7f49;border-color:#1b7f49;color:#fff}
 .msk b{font-size:20px;font-variant-numeric:tabular-nums}.msk span{flex:1;min-width:0;color:var(--mut);font-size:13.5px;text-align:right}
 .mse{display:none;gap:8px;padding:0 12px 12px}.msr.on .mse{display:flex}.mse input,.mse select{margin:0;min-width:0;flex:1 1 0;box-sizing:border-box}.mse input{flex-grow:2}
-.msft{position:sticky;bottom:0;background:var(--surf);padding:8px 0 2px;margin-top:10px}.msft .p{margin:0;padding:15px;font-size:18px}.msft .s{width:100%;margin:8px 0 0;padding:12px}
+.msft{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--surf);padding:8px 0 calc(env(safe-area-inset-bottom,0px) + 14px);margin:10px 0 -14px;z-index:2}.msft .p{margin:0;padding:15px;font-size:18px}.msft .s{width:100%;margin:8px 0 0;padding:12px}
 .quickrow{display:flex;gap:8px}.quickrow .qbtn{flex:1;margin:0;padding:14px 6px;font-size:18px;font-weight:700}
 .quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
 .wholoc{font-size:13px;color:var(--mut);margin:4px 0 0;min-height:1em}.wholoc .lnk{font-size:13px}
@@ -456,8 +456,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 .tv-bar i{display:block;height:100%;border-radius:.5em;transition:width .8s}
 .tv-row .tv-v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .tv-row .tv-v small{font-weight:600;color:#8fa3ad;font-size:.7em;margin-left:.15em}
-.tv-cd{display:flex;align-items:center;gap:.6em;font-variant-numeric:tabular-nums;font-weight:800;flex:none;width:12em}
-.tv-cd>b{flex:none;width:6.2em;text-align:right}
+.tv-cd{display:flex;align-items:center;gap:.6em;font-variant-numeric:tabular-nums;font-weight:800;flex:none;width:13em}
+.tv-cd>b{flex:none;width:7.8em;white-space:nowrap;text-align:right}
 .tv-cd>s{flex:1}
 .tv-cd s{display:block;height:.45em;border-radius:.2em;background:#1c2a31;overflow:hidden;text-decoration:none}
 .tv-cd s i{display:block;height:100%;background:#3ccf91;transition:width 1s linear}
@@ -467,6 +467,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 .tv-row.tv-new{animation:tvFlash 2.4s ease-out 2}
 .tv-row.tv-gone{opacity:.45}
 @keyframes tvFlash{0%{background:rgba(255,200,60,.35)}100%{background:transparent}}
+.tv-sede{display:flex;align-items:center;gap:.5em;margin:.55em 0 .1em;padding:0 0 .2em;border-bottom:1px solid #26343c;color:#4fc0d3;font-weight:700;font-size:.95em}.tv-sede:first-child{margin-top:0}.tv-sede span{color:#8fa3ad;font-weight:600}
 .tv-due{display:flex;align-items:center;gap:.5em;padding:.25em 0;font-size:1.05em}
 .tv-due b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tv-due .tv-w{font-weight:800;font-variant-numeric:tabular-nums}
@@ -1299,6 +1300,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       '<label for="amt">Cantidad</label><select id="amt">'+amtOptions(ka)+'</select>'+
       '<button class="p'+(warnKey&&!addBusy?' warnbtn':'')+'" id="addLog"'+(addBusy?' disabled':'')+'>'+(addBusy?'Registrando…':(warnKey?(warnLabel||'⚠ Peligro'):'Registrar chorro'))+'</button><div class="msg" id="logMsg"></div>'+
       (!PE&&isActive(viewSid)&&(!db||can('log'))?'<button class="s multibtn" id="multiBtn" type="button">'+(multiOpen?'Cerrar multichorro':'👥 Multichorro: varios a la vez')+'</button>'+(multiOpen?'<div class="bulk" id="multiBox"></div>':''):'')+
+      (!PE&&isActive(viewSid)&&!CUT[viewSid]&&(!db||can('log'))?'<button class="lnk" id="missBtn" type="button" style="display:block">💧 Chorros olvidados (míos o de otra persona)</button>':'')+
       (myPerson()&&canSay('log')?'<button class="lnk" id="myLogsBtn" type="button" style="display:block">✏️ Mis chorros de esta liada (editar y rellenar huecos)</button>':'')+
       (db&&myId?'<button class="lnk" id="myChBtn" type="button">'+(myChOpen?'Cerrar mis cambios':'↶ Mis últimos chorros y cambios (borrar rápido)')+'</button>'+(myChOpen?'<div class="bulk" id="myCh"><div class="msg" style="margin:0">Cargando…</div></div>':''):'')+
       '<button class="lnk" id="bulkBtn" type="button">'+(bulkOpen?'Cerrar carga rápida':'⚡ Carga rápida de varios chorros')+'</button>'+
@@ -1309,6 +1311,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     $('meBtn').onclick=function(){myPick=name(sel);scLabel();try{localStorage.setItem('fichajes-me',myPick);}catch(e){}selTouched=false;var pk=myPick;if(db&&myId){db.doc('accounts/'+myId).set({name:pk,at:Date.now()}).then(function(){showUndo('Hecho: tu cuenta queda vinculada a '+pk+'. Saldrás preseleccionado y tus registros aparecerán como '+pk+' en todos tus dispositivos.',null);},function(){showUndo('Guardado solo en este dispositivo: saldrás como '+pk+'.',null);});}else showUndo('Hecho: saldrás como '+pk+' en este dispositivo.',null);};
     $('when').oninput=function(){whenDirty=true;};
     if($('myChBtn'))$('myChBtn').onclick=function(){myChOpen=!myChOpen;renderForm();};
+    if($('missBtn'))$('missBtn').onclick=function(){var me=myPerson(),w=$('who'),o=w&&pById(w.value);openMiss((o||me||state.people[0]).id,true);};
     if($('myLogsBtn'))$('myLogsBtn').onclick=function(){var me=myPerson();if(me)openPLogs(me.id);};
     if($('myCh'))loadMyCh();
     if($('multiBtn'))$('multiBtn').onclick=function(){multiOpen=!multiOpen;if(multiOpen){MS={};MT=null;}renderForm();if(multiOpen&&$('multiBox'))$('multiBox').scrollIntoView({block:'nearest',behavior:SMO()});};
@@ -1889,8 +1892,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   var missAuto=true,missOpen=false,missHid=0,missSig='';
   function missDone(pid){try{return +localStorage.getItem('chorro-miss-'+pid)||0;}catch(e){return 0;}}
   function missOk(pid,t){try{localStorage.setItem('chorro-miss-'+pid,String(t||Date.now()));}catch(e){}}
-  function missOf(p){var se=sess(viewSid);if(!p||!se||!isActive(viewSid)||CUT[viewSid]||!cfg.min)return [];
-    var d=missDone(p.id);return pGaps(p,se,state.logs.filter(function(l){return l.pid===p.id;}).sort(function(a,b){return a.ts-b.ts;})).filter(function(g){return g.ts>d;});}
+  /* huecos escalonados: desde cada chorro, uno cada «min» minutos hasta el siguiente (o hasta ahora) */
+  var missMin={};
+  function missSteps(p,se,L,min){var I=min*60000,now=Date.now(),end=Math.min(se.end||now,p.gone||now),pts=[Math.max(p.at||se.start,se.start)].concat(L.map(function(l){return l.ts;})).concat([end]),out=[];
+    for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1],lim=b-I*(i===pts.length-2?0.3:0.6);
+      for(var x=a+I;x<=lim;x+=I)if(presentAt(p,se,x))out.push({ts:Math.round(x/60000)*60000,gap:b-a,from:a,to:b});}
+    return out;}
+  function missOf(p,all){var se=sess(viewSid);if(!p||!se||!isActive(viewSid)||CUT[viewSid]||!cfg.min)return [];
+    var d=all?0:missDone(p.id);return missSteps(p,se,state.logs.filter(function(l){return l.pid===p.id;}).sort(function(a,b){return a.ts-b.ts;}),missMin[p.id]||cfg.min).filter(function(g){return g.ts>d;});}
   /* si lo guardado en el móvil ya estaba al día, Firestore no vuelve a avisar y okL/okP se quedan en false: pasados 3 s se da por bueno lo que hay */
   function missReady(){if(!viewSid||!isActive(viewSid)||!canWrite)return false;if(!db)return true;
     return can('log')&&state.people.length>0&&((state.okSid===viewSid&&state.okL&&state.okP)||Date.now()-(state.subAt||Date.now())>3000);}
@@ -1901,9 +1910,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       $('missGo').onclick=function(){openMiss(me.id);};}
     if(missAuto&&!tvOn&&!me.gone&&anotarQ===null&&afQ===null&&resumenQ===null){var m=$('shareModal');if(m&&m.hidden&&!document.hidden){missAuto=false;openMiss(me.id);}}
   }
-  function openMiss(pid){var m=$('shareModal'),se=sess(viewSid),p=pById(pid);if(!m||!se||!p)return;
+  /* all: abierto a mano desde «Chorros olvidados»; enseña también los huecos que se descartaron con «No me falta ninguno» */
+  function openMiss(pid,all,prev){var m=$('shareModal'),se=sess(viewSid),p=pById(pid);if(!m||!se||!p)return;
     var me=myPerson(),mine=!!(me&&me.id===pid),ua=usualAmt(pid),busy=false,LT=lastTs(pid);
-    var R=missOf(p).slice().sort(function(x,y){return x.ts-y.ts;}).map(function(g){return {ts:g.ts,amt:ua,on:false};});
+    var R=missOf(p,all).slice().sort(function(x,y){return x.ts-y.ts;}).map(function(g){return {ts:g.ts,amt:ua,on:!!(prev&&prev.todos)};});
+    if(prev)R=R.concat(prev.man).sort(function(x,y){return x.ts-y.ts;}); /* al cambiar el intervalo se conservan las horas añadidas a mano */
+    var IV=missMin[pid]||cfg.min,IVS=[30,45,60,75,90,105,120,150,180];if(IVS.indexOf(IV)<0){IVS.push(IV);IVS.sort(function(x,y){return x-y;});}
     missOpen=true;missAuto=false;
     var close=function(){m.hidden=true;m.innerHTML='';m.onclick=null;missOpen=false;missSig='';renderMiss();};
     var others=state.people.filter(function(q){return q.id!==pid;}).sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});});
@@ -1916,16 +1928,18 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       inp.onchange=function(){var t=new Date(inp.value).getTime();r.ts=isNaN(t)?null:t;if(r.ts){k.querySelector('b').textContent=hDt(r.ts);k.querySelector('span').innerHTML=info(r);}$('msMsg').textContent='';};
       sl.onchange=function(){r.amt=parseFloat(sl.value);foot();};}
     m.hidden=false;m.innerHTML='<div class="sm-card msc"><div class="msh"><b>💧 '+(mine?'¿Se te ha olvidado apuntar?':'Chorros sin apuntar de '+esc(p.name))+'</b><span>'+(LT?(mine?'Tu último chorro apuntado es de las ':'Su último chorro apuntado es de las ')+hDt(LT)+'. ':'')+(R.length?'Toca las horas en las que '+(mine?'tomaste':'tomó')+'; son aproximadas y puedes cambiarlas.':'No hay huecos claros. Si falta alguno, añádelo con su hora.')+'</span><button type="button" id="msX" aria-label="Cerrar">✕</button></div>'+
-      '<label class="msg" style="display:block;margin:0 0 10px">Persona <select id="msWho" style="width:auto;max-width:70%;margin:0 0 0 6px"><option value="'+p.id+'">'+esc(p.name)+(mine?' (yo)':'')+'</option>'+others.map(function(q){return '<option value="'+q.id+'">'+esc(q.name)+(me&&q.id===me.id?' (yo)':'')+'</option>';}).join('')+'</select></label>'+
+      '<label class="msg" style="display:block;margin:0 0 10px">Persona <select id="msWho" style="width:auto;max-width:70%;margin:0 0 0 6px"><option value="'+p.id+'">'+esc(p.name)+(mine?' (yo)':'')+'</option>'+others.map(function(q){return '<option value="'+q.id+'">'+esc(q.name)+(me&&q.id===me.id?' (yo)':'')+(function(n){return n?' · '+n+(n===1?' hueco':' huecos'):'';})(missOf(q,all).length)+'</option>';}).join('')+'</select></label>'+
+      '<label class="msg" style="display:block;margin:0 0 10px">Tiempo medio entre chorros <select id="msIv" style="width:auto;margin:0 0 0 6px">'+IVS.map(function(x){return '<option value="'+x+'"'+(x===IV?' selected':'')+'>'+dur(x*60000).replace(/ 0 min$/,'')+'</option>';}).join('')+'</select></label>'+
       '<div id="msRows">'+R.map(row).join('')+'</div>'+
       '<div class="cfgRow" style="gap:8px"><button class="s" id="msAll" type="button" style="width:auto">Marcar todos</button><button class="s" id="msAdd" type="button" style="width:auto">➕ Otra hora</button></div>'+
       '<div class="msg" id="msMsg" role="status" style="color:var(--warn)"></div><div class="msft"><button class="p" id="msGo" type="button"></button>'+(R.length?'<button class="s" id="msNo" type="button">✅ '+(mine?'No me falta ninguno':'No le falta ninguno')+'</button>':'')+'</div></div>';
     m.querySelectorAll('[data-msr]').forEach(wire);foot();
     $('msX').onclick=close;m.onclick=function(e){if(e.target===m&&!busy)close();};
-    $('msWho').onchange=function(){openMiss(this.value);};
+    $('msWho').onchange=function(){openMiss(this.value,all);};
+    $('msIv').onchange=function(){if(busy){this.value=String(IV);return;}var pr=R.filter(function(r){return !r.man;});missMin[pid]=+this.value;openMiss(pid,all,{man:R.filter(function(r){return r.man&&r.ts;}),todos:pr.length>0&&pr.every(function(r){return r.on;})});};
     if($('msNo'))$('msNo').onclick=function(){if(busy)return;missOk(pid);close();};
     $('msAll').onclick=function(){if(busy)return;var v=!R.every(function(r){return r.on;});R.forEach(function(r,i){r.on=v;var el=m.querySelector('[data-msr="'+i+'"]');el.classList.toggle('on',v);el.querySelector('.msk').setAttribute('aria-pressed',String(v));});foot();};
-    $('msAdd').onclick=function(){if(busy)return;R.push({ts:Math.floor(Date.now()/60000)*60000,amt:ua,on:true});var d=document.createElement('div');d.innerHTML=row(R[R.length-1],R.length-1);var el=d.firstChild;$('msRows').appendChild(el);wire(el);foot();el.scrollIntoView({block:'center',behavior:SMO()});};
+    $('msAdd').onclick=function(){if(busy)return;R.push({ts:Math.floor(Date.now()/60000)*60000,amt:ua,on:true,man:true});var d=document.createElement('div');d.innerHTML=row(R[R.length-1],R.length-1);var el=d.firstChild;$('msRows').appendChild(el);wire(el);foot();el.scrollIntoView({block:'center',behavior:SMO()});};
     $('msGo').onclick=function(){if(busy||!gate())return;var S=R.filter(function(r){return r.on;}).slice().sort(function(a,b){return a.ts-b.ts;}),err='',mm=function(t){return Math.floor(t/60000);};if(!S.length)return;
       var have={};state.logs.forEach(function(l){if(l.pid===pid)have[mm(l.ts)]=1;});
       S.forEach(function(r){if(!r.ts)err='Hay una hora no válida.';else if(r.ts>Date.now()+60000)err='Las '+hDt(r.ts)+' todavía no han llegado.';else if(r.ts<se.start-60000)err='La liada empezó a las '+hDt(se.start)+'.';else if(have[mm(r.ts)])err='Ya hay un chorro a las '+hDt(r.ts)+'.';else have[mm(r.ts)]=1;});
@@ -2501,8 +2515,12 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var med=['🥇','🥈','🥉'];
     var rank='<div class="tv-card"><div class="tv-h">🏆 Ranking · ml'+(Object.keys(pv).length?' <small style="text-transform:none;letter-spacing:0">· ▲▼ vs hace 1 h</small>':'')+'</div>'+(rk.length?'<div class="tv-scroll"><div>'+rk.map(function(x,k){var nw=x.last&&now-x.last<120000;return '<div class="tv-row'+(nw?' tv-new':'')+(x.p.gone&&live?' tv-gone':'')+'"><span class="tv-m"><span>'+(med[k]||(k+1))+'</span>'+mvOf(x,k)+'</span><span class="tv-n">'+esc(x.p.name)+'</span><span class="tv-bar"><i style="width:'+Math.round(x.t/mx*100)+'%;background:'+colorOf(x.i)+'"></i></span><span class="tv-v">'+fmt(Math.round(x.t*100)/100)+'<small>ml</small></span></div>';}).join('')+'</div></div>':'<div class="tv-empty">Aún no hay chorros</div>')+'</div>';
     var right='<div class="tv-card">';
-    if(live&&cfg.on){var mlTv=myHere(se,now),cap=capOf(viewSid),due=ps.map(function(p,i){return {p:p,i:i,d:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&presentAt(x.p,se,now)&&!(cap&&totOf(x.p.id)>=cap)&&withMe(x.p,se,now,mlTv);}).sort(function(a,b){return a.d-b.d;});
-      var nd=Math.max(4,rows-2);right+='<div class="tv-h">⏳ Le toca · cuenta atrás'+(mlTv!=null?' · 📍 '+esc(plocAt(myPerson(),se,now)||''):'')+'</div>'+(due.length?'<div class="tv-scroll"><div>'+due.map(function(x){return '<div class="tv-due"><i class="tv-dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+'</b><span class="tv-cd" data-due="'+x.d+'"><s><i></i></s><b></b></span></div>';}).join('')+'</div></div>':'<div class="tv-k"><span>Nadie pendiente</span></div>');}
+    if(live&&cfg.on){var mlTv=myHere(se,now),cap=capOf(viewSid),due=ps.map(function(p,i){return {p:p,i:i,d:turnRef(p)+cfg.min*60000};}).filter(function(x){return !x.p.gone&&presentAt(x.p,se,now)&&!(cap&&totOf(x.p.id)>=cap)&&(isOwner||withMe(x.p,se,now,mlTv));}).sort(function(a,b){return a.d-b.d;});
+      /* el organizador ve a todos, por sedes: primero la suya y luego las que tienen más gente; los demás, solo su sede */
+      var dRow=function(x){return '<div class="tv-due"><i class="tv-dot" style="background:'+colorOf(x.i)+'"></i><b>'+esc(x.p.name)+'</b><span class="tv-cd" data-due="'+x.d+'"><s><i></i></s><b></b></span></div>';},dG=[],dK={};
+      due.forEach(function(x){var l=plocAt(x.p,se,now)||'Sin sitio',k=nrm(l);if(!dK[k]){dK[k]={k:k,loc:l,xs:[]};dG.push(dK[k]);}dK[k].xs.push(x);});
+      dG.sort(function(a,b){return (b.k===mlTv)-(a.k===mlTv)||b.xs.length-a.xs.length;});var secs=isOwner&&dG.length>1;
+      var nd=Math.max(4,rows-2);right+='<div class="tv-h">⏳ Le toca · cuenta atrás'+(secs?'':isOwner?(dG.length?' · 📍 '+esc(dG[0].loc):''):mlTv!=null?' · 📍 '+esc(plocAt(myPerson(),se,now)||''):'')+'</div>'+(due.length?'<div class="tv-scroll"><div>'+(secs?dG.map(function(g){return '<div class="tv-sede">📍 '+esc(g.loc)+'<span>'+g.xs.length+'</span></div>'+g.xs.map(dRow).join('');}).join(''):due.map(dRow).join(''))+'</div></div>':'<div class="tv-k"><span>Nadie pendiente</span></div>');}
     var sp=live?nowSpots(se):[];
     if(!live){var lastL=logs[0];right+='<div class="tv-h">🏁 Resumen</div><div class="tv-k"><span>De '+hhmm(se.start)+' a '+hhmm(end)+'</span></div>'+(lastL?'<div class="tv-k"><span>Último chorro: '+esc(name(lastL.pid))+' a las '+hhmm(lastL.ts)+'</span></div>':'');}
     right+='</div>';
