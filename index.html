@@ -805,7 +805,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function subView(){
     if(unP){unP();unP=null;}if(unL){unL();unL=null;}
     if(!db)return;
-    state.people=[];state.logs=[];peopleSig='';state.okSid=null;state.okL=false;state.okP=false;
+    state.people=[];state.logs=[];peopleSig='';state.okSid=null;state.okL=false;state.okP=false;state.subAt=Date.now();setTimeout(function(){renderMiss();},3200);
     if(!viewSid||!canSee()){onData();return;}
     var err=function(){say('Se perdió la conexión con la tabla compartida. Recarga la página.');};
     var firstP=true,psid=viewSid,pGone={};unP=db.collection('people').where('sid','==',viewSid).onSnapshot(function(s){if(!(s.metadata&&s.metadata.fromCache))state.okP=true;var evs=[];s.docs.forEach(function(d){var x=d.data(),g=x.gone||null,was=pGone[d.id];if(!firstP&&isActive(psid)&&was===undefined&&!g)evs.push({k:'new',n:x.name,col:x.col,t:x.at||Date.now()});if(!firstP&&isActive(psid)&&was!==undefined){if(!was&&g)evs.push({k:'gone',n:x.name,col:x.col,t:g,auto:x.autoGone===g});else if(was&&!g)evs.push({k:'back',n:x.name,col:x.col,t:lastBack({away:x.away||[]})||Date.now()});}pGone[d.id]=g;});firstP=false;if(evs.length&&evs.length<=3)evs.forEach(notifyDoor);state.people=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,at:x.at,gone:x.gone||null,autoGone:x.autoGone||null,fijo:x.fijo||null,col:x.col,away:x.away||[],moves:x.moves||[],gps:x.gps||null};}).sort(function(a,b){return (a.at||0)-(b.at||0);});onData();},err);
@@ -1891,7 +1891,9 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function missOk(pid,t){try{localStorage.setItem('chorro-miss-'+pid,String(t||Date.now()));}catch(e){}}
   function missOf(p){var se=sess(viewSid);if(!p||!se||!isActive(viewSid)||CUT[viewSid]||!cfg.min)return [];
     var d=missDone(p.id);return pGaps(p,se,state.logs.filter(function(l){return l.pid===p.id;}).sort(function(a,b){return a.ts-b.ts;})).filter(function(g){return g.ts>d;});}
-  function missReady(){return !!viewSid&&isActive(viewSid)&&canWrite&&(!db||(state.okSid===viewSid&&state.okL&&state.okP&&can('log')));}
+  /* si lo guardado en el móvil ya estaba al día, Firestore no vuelve a avisar y okL/okP se quedan en false: pasados 3 s se da por bueno lo que hay */
+  function missReady(){if(!viewSid||!isActive(viewSid)||!canWrite)return false;if(!db)return true;
+    return can('log')&&state.people.length>0&&((state.okSid===viewSid&&state.okL&&state.okP)||Date.now()-(state.subAt||Date.now())>3000);}
   function renderMiss(){var b=$('missBox');if(!b)return;var me=missReady()?myPerson():null,G=me?missOf(me):[];
     if(!G.length){b.hidden=true;b.innerHTML='';missSig='';return;}
     var L=lastTs(me.id),sg=me.id+G.length+':'+L;b.hidden=false;
