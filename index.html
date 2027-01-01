@@ -382,6 +382,19 @@ body.screen .tabs{display:none!important}body.screen:not(.scrStats) #tabPane{dis
 .multibtn{width:100%;margin:8px 0 4px;padding:11px 12px;font-size:16px;font-weight:600}
 .pendbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;background:#7a4a10;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:calc(100% - 32px);text-align:center}.pendbar[hidden]{display:none}
 .mycd{text-align:center;margin:0 0 14px;padding:12px;border-radius:12px;background:var(--tint)}.mycd .l{display:block;font-size:14px;color:var(--mut);font-weight:600}.mycd b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums;margin:2px 0 6px}.mycd s{display:block;height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden;text-decoration:none}.mycd s i{display:block;height:100%;background:#2fb37a;transition:width 1s linear}.mycd .sub{display:block;font-size:12px;color:var(--mut);margin-top:6px}.mycd.warn b{color:var(--amb)}.mycd.warn s i{background:var(--amb)}.mycd.late b{color:var(--warn)}.mycd.late s i{background:var(--warn);width:100%!important}
+/* 💧 chorros sin apuntar: cartel de entrada y menú rápido */
+.miss{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 14px;padding:16px 18px;border:0;border-radius:16px;background:linear-gradient(100deg,#b93a0c,#b5155a);color:#fff;font-family:inherit;text-align:left;cursor:pointer;box-shadow:0 8px 26px rgba(181,21,90,.4);animation:missP 2.2s ease-in-out infinite}
+.miss .mi{font-size:34px;line-height:1;flex:none}.miss .mt{flex:1;min-width:0}.miss .mt b{display:block;font-size:20px;line-height:1.2}.miss .mt span{display:block;font-size:14px;margin-top:3px}
+.miss .mg{flex:none;background:#fff;color:#9d1248;font-weight:700;font-size:16px;border-radius:99px;padding:10px 16px}
+@keyframes missP{50%{box-shadow:0 8px 34px rgba(181,21,90,.8)}}
+@media (max-width:560px){.miss{flex-wrap:wrap}.miss .mt{flex-basis:calc(100% - 60px)}.miss .mg{width:100%;text-align:center;box-sizing:border-box}}
+.smod .sm-card.msc{padding-top:0;overflow:clip;border:0}.msh{margin:0 -14px 12px;padding:18px 16px;background:linear-gradient(100deg,#b93a0c,#b5155a);color:#fff;position:relative}.msh b{display:block;font-size:22px;line-height:1.2;padding-right:48px}.msh span{display:block;font-size:14.5px;margin-top:5px}
+.msh button{position:absolute;top:10px;right:10px;width:42px;height:42px;margin:0;padding:0;border:0;border-radius:99px;background:rgba(0,0,0,.28);color:#fff;font-size:17px}
+.msr{border:2px solid var(--line);border-radius:12px;margin:0 0 8px}.msr.on{border-color:#2fb37a;background:color-mix(in srgb,#2fb37a 12%,var(--surf))}
+.msk{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px;border:0;background:none;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}.msk i{flex:none;width:28px;height:28px;box-sizing:border-box;border:2px solid var(--mut);border-radius:99px;font-style:normal;font-weight:700;line-height:24px;text-align:center;color:transparent}.msr.on .msk i{background:#1b7f49;border-color:#1b7f49;color:#fff}
+.msk b{font-size:20px;font-variant-numeric:tabular-nums}.msk span{flex:1;min-width:0;color:var(--mut);font-size:13.5px;text-align:right}
+.mse{display:none;gap:8px;padding:0 12px 12px}.msr.on .mse{display:flex}.mse input,.mse select{margin:0;min-width:0;flex:1 1 0;box-sizing:border-box}.mse input{flex-grow:2}
+.msft{position:sticky;bottom:0;background:var(--surf);padding:8px 0 2px;margin-top:10px}.msft .p{margin:0;padding:15px;font-size:18px}.msft .s{width:100%;margin:8px 0 0;padding:12px}
 .quickrow{display:flex;gap:8px}.quickrow .qbtn{flex:1;margin:0;padding:14px 6px;font-size:18px;font-weight:700}
 .quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
 .wholoc{font-size:13px;color:var(--mut);margin:4px 0 0;min-height:1em}.wholoc .lnk{font-size:13px}
@@ -484,6 +497,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
   <div class="banner" id="status">Conectando…</div>
   <div class="banner" id="import" hidden></div>
   <div class="msg" id="toast" role="status"></div>
+  <div id="missBox" hidden></div>
   <div id="alerts"></div>
   <label class="alopt"><input type="checkbox" id="alOn"> Avisar cuando pasen más de <select id="alMin" aria-label="Tiempo sin tomar"><option value="30">30 min</option><option value="60">1 h</option><option value="90">1,5 h</option><option value="120">2 h</option></select> sin tomar</label>
   <div class="alopt" style="margin-top:-8px"><button class="s" id="npBtn" type="button">🔔 Ajustar avisos</button></div>
@@ -1870,6 +1884,58 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       $('plNo').onclick=function(){var t=tsOf($('plNt'));if(!t){say('Hora no válida.');return;}if(t>Date.now()+300000){say('Esa hora está en el futuro.');return;}add([{ts:t,amt:parseFloat($('plNa').value)}]);};
     };
     draw();}
+  /* 💧 Chorros sin apuntar: cartel que destaca arriba y menú rápido al entrar. Usa los mismos huecos que «Mis chorros de esta liada».
+     Nada viene marcado: cada uno toca solo las horas en las que tomó. Lo que se descarta no vuelve a salir (se guarda en el móvil hasta qué hora está repasado). */
+  var missAuto=true,missOpen=false,missHid=0,missSig='';
+  function missDone(pid){try{return +localStorage.getItem('chorro-miss-'+pid)||0;}catch(e){return 0;}}
+  function missOk(pid,t){try{localStorage.setItem('chorro-miss-'+pid,String(t||Date.now()));}catch(e){}}
+  function missOf(p){var se=sess(viewSid);if(!p||!se||!isActive(viewSid)||CUT[viewSid]||!cfg.min)return [];
+    var d=missDone(p.id);return pGaps(p,se,state.logs.filter(function(l){return l.pid===p.id;}).sort(function(a,b){return a.ts-b.ts;})).filter(function(g){return g.ts>d;});}
+  function missReady(){return !!viewSid&&isActive(viewSid)&&canWrite&&(!db||(state.okSid===viewSid&&state.okL&&state.okP&&can('log')));}
+  function renderMiss(){var b=$('missBox');if(!b)return;var me=missReady()?myPerson():null,G=me?missOf(me):[];
+    if(!G.length){b.hidden=true;b.innerHTML='';missSig='';return;}
+    var L=lastTs(me.id),sg=me.id+G.length+':'+L;b.hidden=false;
+    if(sg!==missSig){missSig=sg;b.innerHTML='<button class="miss" type="button" id="missGo"><span class="mi" aria-hidden="true">💧</span><span class="mt"><b>¿Te falta algún chorro por apuntar?</b><span>'+(G.length===1?'Hay 1 hueco':'Hay '+G.length+' huecos')+' en tus tomas'+(L?' · el último apuntado, a las '+hDt(L):' · aún no tienes ninguno apuntado')+'</span></span><span class="mg">Apuntarlos</span></button>';
+      $('missGo').onclick=function(){openMiss(me.id);};}
+    if(missAuto&&!tvOn&&!me.gone&&anotarQ===null&&afQ===null&&resumenQ===null){var m=$('shareModal');if(m&&m.hidden&&!document.hidden){missAuto=false;openMiss(me.id);}}
+  }
+  function openMiss(pid){var m=$('shareModal'),se=sess(viewSid),p=pById(pid);if(!m||!se||!p)return;
+    var me=myPerson(),mine=!!(me&&me.id===pid),ua=usualAmt(pid),busy=false,LT=lastTs(pid);
+    var R=missOf(p).slice().reverse().map(function(g){return {ts:g.ts,amt:ua,on:false};});
+    missOpen=true;missAuto=false;
+    var close=function(){m.hidden=true;m.innerHTML='';m.onclick=null;missOpen=false;missSig='';renderMiss();};
+    var others=state.people.filter(function(q){return q.id!==pid;}).sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});});
+    function info(r){var lc=plocAt(p,se,r.ts)||'';return (lc?'📍 '+esc(lc):'');}
+    function row(r,i){return '<div class="msr'+(r.on?' on':'')+'" data-msr="'+i+'"><button class="msk" type="button" aria-pressed="'+r.on+'"><i aria-hidden="true">✓</i><b>'+hDt(r.ts)+'</b><span>'+info(r)+'</span></button><div class="mse"><input type="datetime-local" aria-label="Hora del chorro" value="'+localInput(r.ts)+'"><select aria-label="Cantidad">'+amtOptions(r.amt)+'</select></div></div>';}
+    function foot(){var n=R.filter(function(r){return r.on;}),ml=n.reduce(function(a,r){return a+r.amt;},0),b=$('msGo');if(!b)return;b.disabled=!n.length||busy;b.textContent=busy?'Apuntando…':n.length?'💧 Apuntar '+n.length+(n.length===1?' chorro':' chorros')+' · '+fmt(Math.round(ml*100)/100)+' ml':'Marca las horas en las que tomaste';
+      if($('msAll')){var all=R.length&&n.length===R.length;$('msAll').textContent=all?'Desmarcar todos':'Marcar todos ('+R.length+')';$('msAll').hidden=R.length<2;}}
+    function wire(el){var r=R[+el.dataset.msr],k=el.querySelector('.msk'),inp=el.querySelector('input'),sl=el.querySelector('select');
+      k.onclick=function(){if(busy)return;r.on=!r.on;el.classList.toggle('on',r.on);k.setAttribute('aria-pressed',String(r.on));foot();};
+      inp.onchange=function(){var t=new Date(inp.value).getTime();r.ts=isNaN(t)?null:t;if(r.ts){k.querySelector('b').textContent=hDt(r.ts);k.querySelector('span').innerHTML=info(r);}$('msMsg').textContent='';};
+      sl.onchange=function(){r.amt=parseFloat(sl.value);foot();};}
+    m.hidden=false;m.innerHTML='<div class="sm-card msc"><div class="msh"><b>💧 '+(mine?'¿Se te ha olvidado apuntar?':'Chorros sin apuntar de '+esc(p.name))+'</b><span>'+(LT?(mine?'Tu último chorro apuntado es de las ':'Su último chorro apuntado es de las ')+hDt(LT)+'. ':'')+(R.length?'Toca las horas en las que '+(mine?'tomaste':'tomó')+'; son aproximadas y puedes cambiarlas.':'No hay huecos claros. Si falta alguno, añádelo con su hora.')+'</span><button type="button" id="msX" aria-label="Cerrar">✕</button></div>'+
+      '<label class="msg" style="display:block;margin:0 0 10px">Persona <select id="msWho" style="width:auto;max-width:70%;margin:0 0 0 6px"><option value="'+p.id+'">'+esc(p.name)+(mine?' (yo)':'')+'</option>'+others.map(function(q){return '<option value="'+q.id+'">'+esc(q.name)+(me&&q.id===me.id?' (yo)':'')+'</option>';}).join('')+'</select></label>'+
+      '<div id="msRows">'+R.map(row).join('')+'</div>'+
+      '<div class="cfgRow" style="gap:8px"><button class="s" id="msAll" type="button" style="width:auto">Marcar todos</button><button class="s" id="msAdd" type="button" style="width:auto">➕ Otra hora</button></div>'+
+      '<div class="msg" id="msMsg" role="status" style="color:var(--warn)"></div><div class="msft"><button class="p" id="msGo" type="button"></button>'+(R.length?'<button class="s" id="msNo" type="button">✅ '+(mine?'No me falta ninguno':'No le falta ninguno')+'</button>':'')+'</div></div>';
+    m.querySelectorAll('[data-msr]').forEach(wire);foot();
+    $('msX').onclick=close;m.onclick=function(e){if(e.target===m&&!busy)close();};
+    $('msWho').onchange=function(){openMiss(this.value);};
+    if($('msNo'))$('msNo').onclick=function(){if(busy)return;missOk(pid);close();};
+    $('msAll').onclick=function(){if(busy)return;var v=!R.every(function(r){return r.on;});R.forEach(function(r,i){r.on=v;var el=m.querySelector('[data-msr="'+i+'"]');el.classList.toggle('on',v);el.querySelector('.msk').setAttribute('aria-pressed',String(v));});foot();};
+    $('msAdd').onclick=function(){if(busy)return;R.push({ts:Math.floor(Date.now()/60000)*60000,amt:ua,on:true});var d=document.createElement('div');d.innerHTML=row(R[R.length-1],R.length-1);var el=d.firstChild;$('msRows').appendChild(el);wire(el);foot();el.scrollIntoView({block:'center',behavior:SMO()});};
+    $('msGo').onclick=function(){if(busy||!gate())return;var S=R.filter(function(r){return r.on;}).slice().sort(function(a,b){return a.ts-b.ts;}),err='',mm=function(t){return Math.floor(t/60000);};if(!S.length)return;
+      var have={};state.logs.forEach(function(l){if(l.pid===pid)have[mm(l.ts)]=1;});
+      S.forEach(function(r){if(!r.ts)err='Hay una hora no válida.';else if(r.ts>Date.now()+60000)err='Las '+hDt(r.ts)+' todavía no han llegado.';else if(r.ts<se.start-60000)err='La liada empezó a las '+hDt(se.start)+'.';else if(have[mm(r.ts)])err='Ya hay un chorro a las '+hDt(r.ts)+'.';else have[mm(r.ts)]=1;});
+      if(err){$('msMsg').textContent=err;return;}
+      busy=true;foot();var T0=Date.now(),ids=[],ch=Promise.resolve();
+      S.forEach(function(r){ch=ch.then(function(){return opAddLog(pid,r.ts,r.amt).then(function(id){ids.push(id);r.on=false;r.ok=true;});});});
+      ch.then(function(){missOk(pid,T0);close();var n=S.length,ml=S.reduce(function(a,r){return a+r.amt;},0);showUndo('💧 '+(n===1?'Apuntado 1 chorro':'Apuntados '+n+' chorros')+' ('+fmt(Math.round(ml*100)/100)+' ml) a '+p.name+': '+S.map(function(r){return hhmm(r.ts);}).join(', ')+'.',ids);},
+        function(e){fail(e);if(ids.length){close();showUndo('Se apuntaron '+ids.length+' de '+S.length+' antes del error.',ids);}else{busy=false;foot();$('msMsg').textContent='No se han podido apuntar. Prueba otra vez.';}});};
+  }
+  setInterval(renderMiss,5000);
+  /* volver a la app después de un rato cuenta como entrar */
+  document.addEventListener('visibilitychange',function(){if(document.hidden)missHid=Date.now();else if(missHid&&Date.now()-missHid>10*60000){missAuto=true;setTimeout(renderMiss,1500);}});
   /* 🤝 Cara a cara: comparar dos personas en todo el historial (horas, liadas, casas y sitios juntos, quién gana cada liada…) */
   var VSD=null;
   function vsBuild(D){var now=Date.now(),SS={},by={};D.sess.forEach(function(se){SS[se.id]=se;});
@@ -2506,7 +2572,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
     if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();
     freezeSlots();
-    renderSpots();renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderRoutes();tickScreen();if(tvOn)renderTV();
+    renderSpots();renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderRoutes();tickScreen();if(tvOn)renderTV();setTimeout(renderMiss,1200);
     if(editing&&!getLog(editing)){editing=null;delLog=false;renderEditor();}
   }
   function renderAll(){peopleSig='';onData();renderEditor();renderSessionBar();}
