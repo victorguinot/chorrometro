@@ -391,6 +391,7 @@ button.multibtn{display:flex;align-items:center;justify-content:center;gap:10px;
 .msk{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px;border:0;background:none;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer}.msk i{flex:none;width:28px;height:28px;box-sizing:border-box;border:2px solid var(--mut);border-radius:99px;font-style:normal;font-weight:700;line-height:24px;text-align:center;color:transparent}.msr.on .msk i{background:#1b7f49;border-color:#1b7f49;color:#fff}
 .msk b{font-size:20px;font-variant-numeric:tabular-nums}.msk span{flex:1;min-width:0;color:var(--mut);font-size:13.5px;text-align:right}
 .mse{display:none;gap:8px;padding:0 12px 12px}.msr.on .mse{display:flex}.mse input,.mse select{margin:0;min-width:0;flex:1 1 0;box-sizing:border-box}.mse input{flex-grow:2}
+.msop{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin:0 0 12px}.msop label{display:block;margin:0}.msop select{width:100%;margin:4px 0 0}
 .msft{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--surf);padding:8px 0 calc(env(safe-area-inset-bottom,0px) + 14px);margin:10px 0 -14px;z-index:2}.msft .p{margin:0;padding:15px;font-size:18px}.msft .s{width:100%;margin:8px 0 0;padding:12px}
 .quickrow{display:flex;gap:8px}.quickrow .qbtn{flex:1;margin:0;padding:14px 6px;font-size:18px;font-weight:700}
 .quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
@@ -1842,7 +1843,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function missDone(pid){try{return +localStorage.getItem('chorro-miss-'+pid)||0;}catch(e){return 0;}}
   function missOk(pid,t){try{localStorage.setItem('chorro-miss-'+pid,String(t||Date.now()));}catch(e){}}
   /* huecos escalonados: desde cada chorro, uno cada «min» minutos hasta el siguiente (o hasta ahora) */
-  var missMin={};
+  var missMin={},missAmt={}; /* intervalo y cantidad elegidos en el menú para cada persona */
   function missSteps(p,se,L,min){var I=min*60000,now=Date.now(),end=Math.min(se.end||now,p.gone||now),pts=[Math.max(p.at||se.start,se.start)].concat(L.map(function(l){return l.ts;})).concat([end]),out=[];
     for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1],lim=b-I*(i===pts.length-2?0.3:0.6);
       for(var x=a+I;x<=lim;x+=I)if(presentAt(p,se,x))out.push({ts:Math.round(x/60000)*60000,gap:b-a,from:a,to:b});}
@@ -1861,7 +1862,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
   /* all: abierto a mano desde «Chorros olvidados»; enseña también los huecos que se descartaron con «No me falta ninguno» */
   function openMiss(pid,all,prev){var m=$('shareModal'),se=sess(viewSid),p=pById(pid);if(!m||!se||!p)return;
-    var me=myPerson(),mine=!!(me&&me.id===pid),ua=usualAmt(pid),busy=false,LT=lastTs(pid);
+    var me=myPerson(),mine=!!(me&&me.id===pid),ua=missAmt[pid]||usualAmt(pid),busy=false,LT=lastTs(pid);
     var R=missOf(p,all).slice().sort(function(x,y){return x.ts-y.ts;}).map(function(g){return {ts:g.ts,amt:ua,on:!!(prev&&prev.todos)};});
     if(prev)R=R.concat(prev.man).sort(function(x,y){return x.ts-y.ts;}); /* al cambiar el intervalo se conservan las horas añadidas a mano */
     var IV=missMin[pid]||cfg.min,IVS=[30,45,60,75,90,105,120,150,180];if(IVS.indexOf(IV)<0){IVS.push(IV);IVS.sort(function(x,y){return x-y;});}
@@ -1878,13 +1879,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       sl.onchange=function(){r.amt=parseFloat(sl.value);foot();};}
     m.hidden=false;m.innerHTML='<div class="sm-card msc"><div class="msh"><b>💧 '+(mine?'¿Se te ha olvidado apuntar?':'Chorros sin apuntar de '+esc(p.name))+'</b><span>'+(LT?(mine?'Tu último chorro apuntado es de las ':'Su último chorro apuntado es de las ')+hDt(LT)+'. ':'')+(R.length?'Toca las horas en las que '+(mine?'tomaste':'tomó')+'; son aproximadas y puedes cambiarlas.':'No hay huecos claros. Si falta alguno, añádelo con su hora.')+'</span><button type="button" id="msX" aria-label="Cerrar">✕</button></div>'+
       '<label class="msg" style="display:block;margin:0 0 10px">Persona <select id="msWho" style="width:auto;max-width:70%;margin:0 0 0 6px"><option value="'+p.id+'">'+esc(p.name)+(mine?' (yo)':'')+'</option>'+others.map(function(q){return '<option value="'+q.id+'">'+esc(q.name)+(me&&q.id===me.id?' (yo)':'')+(function(n){return n?' · '+n+(n===1?' hueco':' huecos'):'';})(missOf(q,all).length)+'</option>';}).join('')+'</select></label>'+
-      '<label class="msg" style="display:block;margin:0 0 10px">Tiempo medio entre chorros <select id="msIv" style="width:auto;margin:0 0 0 6px">'+IVS.map(function(x){return '<option value="'+x+'"'+(x===IV?' selected':'')+'>'+dur(x*60000).replace(/ 0 min$/,'')+'</option>';}).join('')+'</select></label>'+
+      '<div class="msop"><label class="msg">Tiempo medio entre chorros<select id="msIv">'+IVS.map(function(x){return '<option value="'+x+'"'+(x===IV?' selected':'')+'>'+dur(x*60000).replace(/ 0 min$/,'')+'</option>';}).join('')+'</select></label><label class="msg">Cantidad para todos<select id="msAm">'+amtOptions(ua)+'</select></label></div>'+
       '<div id="msRows">'+R.map(row).join('')+'</div>'+
       '<div class="cfgRow" style="gap:8px"><button class="s" id="msAll" type="button" style="width:auto">Marcar todos</button><button class="s" id="msAdd" type="button" style="width:auto">➕ Otra hora</button></div>'+
       '<div class="msg" id="msMsg" role="status" style="color:var(--warn)"></div><div class="msft"><button class="p" id="msGo" type="button"></button>'+(R.length?'<button class="s" id="msNo" type="button">✅ '+(mine?'No me falta ninguno':'No le falta ninguno')+'</button>':'')+'</div></div>';
     m.querySelectorAll('[data-msr]').forEach(wire);foot();
     $('msX').onclick=close;m.onclick=function(e){if(e.target===m&&!busy)close();};
     $('msWho').onchange=function(){openMiss(this.value,all);};
+    $('msAm').onchange=function(){if(busy){this.value=String(ua);return;}ua=missAmt[pid]=parseFloat(this.value);R.forEach(function(r,i){r.amt=ua;var s=m.querySelector('[data-msr="'+i+'"] select');if(s)s.innerHTML=amtOptions(ua);});foot();};
     $('msIv').onchange=function(){if(busy){this.value=String(IV);return;}var pr=R.filter(function(r){return !r.man;});missMin[pid]=+this.value;openMiss(pid,all,{man:R.filter(function(r){return r.man&&r.ts;}),todos:pr.length>0&&pr.every(function(r){return r.on;})});};
     if($('msNo'))$('msNo').onclick=function(){if(busy)return;missOk(pid);close();};
     $('msAll').onclick=function(){if(busy)return;var v=!R.every(function(r){return r.on;});R.forEach(function(r,i){r.on=v;var el=m.querySelector('[data-msr="'+i+'"]');el.classList.toggle('on',v);el.querySelector('.msk').setAttribute('aria-pressed',String(v));});foot();};
