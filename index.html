@@ -681,10 +681,13 @@ var amtTouched=false;
 function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l.push(cur);l.sort(function(a,b){return a-b;});}return l.map(function(a){return '<option value="'+a+'"'+(a===cur?' selected':'')+'>'+fmt(a)+' ml</option>';}).join('');}
   var PTABS=[['stats','📊 Estadísticas'],['places','📍 Lugares'],['medals','🏅 Medallas'],['cal','📅 Calendario'],['hist','🗂️ Historial'],['act','🕓 Actividad'],['trash','🗑️ Eliminados']];
   var PACTS=[['log','💧 Apuntar chorros (también carga rápida)'],['edit','✏️ Editar y borrar chorros'],['people','👥 Añadir personas y marcar «se ha ido»'],['times','🕓 Editar horas y sitios de las personas (llegada, ausencias, salida)'],['rename','✎ Cambiar el nombre de cualquier persona (sin esto, solo el suyo)'],['myloc','📍 Cambiar su propio sitio'],['move','🚶 Mover gente de sitio (a otros)'],['start','▶️ Empezar una liada cuando no hay ninguna abierta'],['restore','♻️ Recuperar cosas de Eliminados'],['places','📍 Editar lugares (nombre, tipo, ubicación, dueños)']];
-  var PERM_DEF={coord:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},colab:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},viewer:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false}}};
+  var PERM_DEF={coord:{tabs:{stats:true,places:true,medals:true,cal:true,hist:true,act:true,trash:true},acts:{log:true,edit:true,people:true,times:true,rename:true,myloc:true,move:true,start:true,restore:true,places:true}},colab:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false},acts:{log:true,edit:true,people:true,times:true,rename:false,myloc:true,move:false,start:true,restore:false,places:true}},viewer:{tabs:{stats:true,places:true,medals:true,cal:false,hist:false,act:false,trash:false}}};
   var PERMS=JSON.parse(JSON.stringify(PERM_DEF));
-  function setPerms(x){var o=JSON.parse(JSON.stringify(PERM_DEF));if(x&&!x.coord&&x.colab)x=Object.assign({},x,{coord:x.colab});if(x)['coord','colab','viewer'].forEach(function(r){if(!x[r])return;['tabs','acts'].forEach(function(g){if(x[r][g]&&o[r][g])Object.keys(o[r][g]).forEach(function(k){if(typeof x[r][g][k]==='boolean')o[r][g][k]=x[r][g][k];});});});PERMS=o;}
-  var myRoleRaw='',PV=null,PVcut=0,PVcw=null;function myRole(){if(PV&&typeof realOwner!=='undefined'&&realOwner&&!isOwner)return PV==='coord'?'coord':PV==='viewer'?'viewer':'colab';return (typeof realOwner!=='undefined'&&realOwner&&isOwner)?'owner':(canWrite?(myRoleRaw==='colab'?'colab':'coord'):'viewer');}
+  function setPerms(x){var o=JSON.parse(JSON.stringify(PERM_DEF));if(x)['coord','colab','viewer'].forEach(function(r){if(!x[r])return;['tabs','acts'].forEach(function(g){if(x[r][g]&&o[r][g])Object.keys(o[r][g]).forEach(function(k){if(typeof x[r][g][k]==='boolean')o[r][g][k]=x[r][g][k];});});});PERMS=o;}
+  var myRoleRaw='',PV=null,PVcut=0,PVcw=null;
+  /* 🧭 el coordinador ve casi lo mismo que el organizador: todas las liadas, historial, estadísticas completas, lugares y actividad */
+  function seeAll(){if(!db)return true;if(PV&&typeof realOwner!=='undefined'&&realOwner&&!isOwner)return PV==='coord';return isOwner||myRoleRaw==='coord';}
+  function myRole(){if(PV&&typeof realOwner!=='undefined'&&realOwner&&!isOwner)return PV==='coord'?'coord':PV==='viewer'?'viewer':'colab';return (typeof realOwner!=='undefined'&&realOwner&&isOwner)?'owner':(canWrite?(myRoleRaw==='colab'?'colab':'coord'):'viewer');}
   function lockedPast(sid){sid=sid||viewSid;var x=!!db&&!isOwner&&!!sid&&sess(sid);return !!(x&&x.end);}
   function can(a){var r=myRole();if(r==='owner'||!db)return true;if(a!=='places'&&lockedPast())return false;if(r==='viewer')return false;if(a==='start'&&r==='colab'&&sessions.some(function(x){return x._re===null||x._re===undefined&&!x.end;}))return false;return (PERMS[r]||PERMS.colab).acts[a]!==false;}
   function canSay(a){if(can(a))return true;if(a!=='places'&&lockedPast())return gate();if(myRole()==='viewer')return gate();say('El organizador no permite esto a tu rol.');return false;}
@@ -1003,10 +1006,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       h+='<div class="sline"><span class="grow">'+(live?'Liada en curso: ':'Liada terminada: ')+'<b>'+esc(sTitle(v))+'</b>, '+(live?'desde el '+['dom','lun','mar','mié','jue','vie','sáb'][new Date(v.start).getDay()]+' '+dmy(v.start)+' a las '+hhmm(v.start):dmy(v.start)+' '+hhmm(v.start)+endTxt(v.start,v.end))+
         (cl?'<br><span class="msg" style="margin:0;display:block">📍 '+(live?(liveGroups(v)?'Ahora: <b>'+esc(liveGroups(v))+'</b>':'Ahora '+(isHouse(cl)?'donde':'en')+' <b>'+esc(cl)+'</b>'):'Sitios: '+esc((function(){var a=[];mainPath(v).concat(sidePlaces(v)).forEach(function(l){if(l&&!a.some(function(z){return nrm(z)===nrm(l);}))a.push(l);});return a.join(' · ');})()||locPath(v)))+'</span>':'')+'</span></div>';
     }else h+='<div class="sline"><span class="grow">'+(actives.length?'Elige una liada.':'Ninguna liada en curso.')+'</span></div>';
-    var past=sessions.filter(function(x){return !isActive(x.id)&&(isOwner||mySids[x.id]);});
-    if(!isOwner&&v&&!live&&!mySids[v.id]&&viewSid===v.id&&state.people.length){var mk2=canon(myAcct||myPick||'');if((mk2&&state.people.some(function(p){return p.sid===v.id&&canon(p.name)===mk2;}))||state.logs.some(function(l){return l.sid===v.id&&l.by===myId;}))mySids[v.id]=1;}
-    if(!isOwner&&mineLoaded&&v&&!live&&!mySids[v.id]){viewSid=null;setTimeout(function(){pickView();onData();},0);return;}
-    if(actives.length>1||past.length||(isOwner&&actives.length)){
+    var past=sessions.filter(function(x){return !isActive(x.id)&&(seeAll()||mySids[x.id]);});
+    if(!seeAll()&&v&&!live&&!mySids[v.id]&&viewSid===v.id&&state.people.length){var mk2=canon(myAcct||myPick||'');if((mk2&&state.people.some(function(p){return p.sid===v.id&&canon(p.name)===mk2;}))||state.logs.some(function(l){return l.sid===v.id&&l.by===myId;}))mySids[v.id]=1;}
+    if(!seeAll()&&mineLoaded&&v&&!live&&!mySids[v.id]){viewSid=null;setTimeout(function(){pickView();onData();},0);return;}
+    if(actives.length>1||past.length||(seeAll()&&actives.length)){
       h+='<select id="sSel" aria-label="Liada que ves">'+(!viewSid?'<option value="" selected>Elige una liada</option>':'')+actives.map(function(id){var x=sess(id);return x?'<option value="'+id+'"'+(viewSid===id?' selected':'')+'>En curso: '+esc(sTitle(x))+'</option>':'';}).join('')+
         (past.length?'<optgroup label="Liadas anteriores">'+past.map(function(x){return '<option value="'+x.id+'"'+(viewSid===x.id?' selected':'')+'>'+esc(sessLabel(x))+'</option>';}).join('')+'</optgroup>':'')+'</select>';
     }
@@ -1751,7 +1754,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(state.people.some(function(p){return (p.id in HISTN)&&HISTN[p.id]!==p.name;}))histStale();}
   function cachedHist(){if(HIST)return HIST;try{var c=JSON.parse(localStorage.getItem('fichajes-hist')||'null');if(c&&c.D&&c.u===(myId||''))return c.D;}catch(e){}return null;}
   /* cada uno solo ve las liadas en las que ha estado (y las que están en curso) */
-  function visibleOnly(D){if(isOwner||!db)return D;var k=canon(myAcct||myPick||''),ok={};
+  function visibleOnly(D){if(seeAll())return D;var k=canon(myAcct||myPick||''),ok={};
     D.people.forEach(function(p){if(k&&p.name&&canon(p.name)===k)ok[p.sid]=1;});D.logs.forEach(function(l){if(myId&&l.by===myId)ok[l.sid]=1;});
     D.sess.forEach(function(x){if(!x.end)ok[x.id]=1;});
     var R={logs:D.logs.filter(function(l){return ok[l.sid];}),people:D.people.filter(function(p){return ok[p.sid];}),sess:D.sess.filter(function(x){return ok[x.id];})};
@@ -2911,14 +2914,14 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function fetchSidLogs(sid){return db.collection('logs').where('sid','==',sid).get().then(function(s){return s.docs.map(logRow);});}
   function fetchAllLogs(){
     if(!db)return Promise.resolve([]);
-    var sidsP=isOwner?db.collection('sessions').get().then(function(s){return s.docs.map(function(d){return d.id;});}):accReady().then(function(A){return A&&A.sids?A.sids:null;});
+    var sidsP=seeAll()?db.collection('sessions').get().then(function(s){return s.docs.map(function(d){return d.id;});}):accReady().then(function(A){return A&&A.sids?A.sids:null;});
     var revP=db.doc('meta/logrev').get({source:'server'}).then(function(d){return d.exists?d.data():null;},function(){return null;});
     return Promise.all([sidsP,revP]).then(function(r){
       var sids=r[0],rev=r[1];
       // aún no hay marcas del servidor (ningún chorro desde que se activó): el organizador crea el documento y desde ese momento todo cambio queda marcado
       if(!rev&&isOwner&&sids){rev={};db.doc('meta/logrev').set({_desde:Date.now()},{merge:true}).catch(function(){});}
       if(!sids)return fetchAllLogs0();
-      if(!rev)return isOwner?fetchAllLogs0():limitAll(sids,4,function(sid){return fetchSidLogs(sid).catch(function(){return [];});}).then(function(a){return [].concat.apply([],a);});
+      if(!rev)return seeAll()?fetchAllLogs0():limitAll(sids,4,function(sid){return fetchSidLogs(sid).catch(function(){return [];});}).then(function(a){return [].concat.apply([],a);});
       var c=logcLoad(),now=Date.now(),keep={},dirty=false;logcStat=window.__logc={hit:0,miss:0};
       return limitAll(sids,4,function(sid){
         var rv=rev[sid]||0,e=c.s[sid];
@@ -3189,7 +3192,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     resolveNames(all.map(function(a){return a.by;})).then(function(ch){if(ch)renderAct();});
     var whos={};all.forEach(function(a){if(a.by)whos[a.by]=(whos[a.by]||0)+1;});
     var items=all.filter(function(a){return !actWho||a.by===actWho;}).slice(0,600);
-    var ctl='<div class="cfgRow" style="margin:4px 0 8px"><select id="actScope" style="width:auto;margin:0"'+(isOwner?'':' hidden')+'><option value="all"'+(actScope==='all'?' selected':'')+'>Todas las liadas</option><option value="one"'+(actScope==='one'?' selected':'')+'>Solo esta liada</option></select>'+
+    var ctl='<div class="cfgRow" style="margin:4px 0 8px"><select id="actScope" style="width:auto;margin:0"'+(seeAll()?'':' hidden')+'><option value="all"'+(actScope==='all'?' selected':'')+'>Todas las liadas</option><option value="one"'+(actScope==='one'?' selected':'')+'>Solo esta liada</option></select>'+
       '<select id="actWho" style="width:auto;margin:0"><option value="">Todos</option>'+Object.keys(whos).sort(function(a,b){return whos[b]-whos[a];}).map(function(u){return '<option value="'+esc(u)+'"'+(u===actWho?' selected':'')+'>'+esc(whoName(u)||'Alguien')+' ('+whos[u]+')</option>';}).join('')+'</select></div>';
     var lastDay='',UND={add:1,del:1,delp:1,pren:1,gone:1,back:1},canU=!!db&&(isOwner||can('log'));
     var undoable=function(a){return canU&&a._id&&UND[a.act]&&!a.undone&&a.sid===viewSid&&isActive(viewSid);};
@@ -3217,7 +3220,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function subAct(){
     if(unA){unA();unA=null;}
     if(!db){renderAct();return;}
-    if(!isOwner)actScope='one';
+    if(!seeAll())actScope='one';
     actItems=[];if(actScope==='all'){loadAll().then(function(D){D.sess.forEach(function(x){actSessT[x.id]=sTitle(x);});renderAct();},function(){});}
     if(actScope==='one'&&!viewSid){renderAct();return;}
     unA=(actScope==='all'?db.collection('activity').orderBy('at','desc').limit(1500):db.collection('activity').where('sid','==',viewSid)).onSnapshot(function(s){actItems=s.docs.map(function(d){var x=d.data(),o={_id:d.id};for(var k in x)o[k]=x[k];return o;});renderAct();},function(){$('actBox').innerHTML='<div class="empty">No se pudo cargar la actividad.</div>';});
@@ -3480,7 +3483,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var pn={};r[1].docs.forEach(function(d){pn[d.id]=d.data().name;});
       var by={};r[0].docs.forEach(function(d){var x=d.data();if(!x.sid)return;var o=by[x.sid]||(by[x.sid]={n:0,tot:0,pp:{}});o.n++;o.tot+=x.amt||0;o.pp[x.pid]=(o.pp[x.pid]||0)+(x.amt||0);});
       if(!sessions.length&&!delSessions.length){box.innerHTML='<div class="empty">Todavía no hay liadas.</div>';return;}
-      var rows=sessions.filter(function(se){return isOwner||!se.end||mySids[se.id];}).map(function(se){
+      var rows=sessions.filter(function(se){return seeAll()||!se.end||mySids[se.id];}).map(function(se){
         var o=by[se.id]||{n:0,tot:0,pp:{}},topId=null,topV=0;for(var k in o.pp)if(o.pp[k]>topV){topV=o.pp[k];topId=k;}
         var cur=isActive(se.id),lugar=(function(){var a=[];mainPath(se).concat(sidePlaces(se)).forEach(function(l){if(l&&!a.some(function(z){return nrm(z)===nrm(l);}))a.push(l);});return a.join(' · ')||locPath(se);})();
         return '<tr'+(cur?' class="cur"':'')+'><td>'+dmy(se.start)+'</td><td>'+esc(lugar)+(cur?' <span class="msg">(en curso)</span>':'')+'</td><td class="n">'+dur((se.end||Date.now())-se.start)+'</td><td class="n">'+o.n+'</td><td class="n">'+fmt(o.tot)+' ml</td><td>'+(topId?esc(pn[topId]||'—')+' <span class="msg">'+fmt(topV)+' ml</span>':'—')+'</td><td><button class="s" data-hv="'+se.id+'">Ver</button></td></tr>';
@@ -3869,7 +3872,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     D.logs.forEach(function(l){var se=S[l.sid],p=pid[l.pid];if(!se)return;var o=g(l.loc||plocAt(p,se,l.ts));if(!o)return;o.ml+=l.amt;o.n++;o.ch[l.sid]=1;if(p)o.pp[canon(p.name)]=1;});
     Object.keys(placesMeta).forEach(function(k){var m=placesMeta[k];if(!out[k]&&m.name)g(m.name);});
     /* cada uno solo ve los sitios en los que ha estado (el organizador, todos) */
-    var been=null;if(db&&!isOwner){been={};var me=canon(myAcct||myPick||'');if(me)D.people.forEach(function(p){var se=S[p.sid];if(!se||!p.name||canon(p.name)!==me)return;
+    var been=null;if(db&&!seeAll()){been={};var me=canon(myAcct||myPick||'');if(me)D.people.forEach(function(p){var se=S[p.sid];if(!se||!p.name||canon(p.name)!==me)return;
         var ls=(LB[p.id]||[]).slice().sort(function(x,y){return x.ts-y.ts;}),a=Math.max(arrOf(p,ls,se),se.start),b=depOf(p,ls,se);
         if(b>a)pSegs(p,se,a,b).forEach(function(q){if(q.loc)been[plKey(q.loc)]=1;});(p.moves||[]).forEach(function(m){if(m.loc)been[plKey(m.loc)]=1;});
         ls.forEach(function(l){var ln=l.loc||plocAt(p,se,l.ts);if(ln)been[plKey(ln)]=1;});});}
@@ -4137,7 +4140,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       if(!db){try{aliasMap=JSON.parse(localStorage.getItem('fichajes-alias'))||{};}catch(e){}$('statsBtn').hidden=false;$('shareBtn').hidden=false;$('bkBtn').hidden=false;$('actBtn').hidden=false;$('trashBtn').hidden=false;$('scRow').hidden=false;$('copyCsv').hidden=false;try{colMap=JSON.parse(localStorage.getItem('fichajes-colors'))||{};}catch(e){}state=loadLocal();sessions=[{id:'local',name:'Local',start:Date.now()}];activeSid=viewSid='local';actives=['local'];$('status').textContent='Modo local: los datos solo se guardan en este navegador y no se comparten.';renderAll();return;}
       $('status').textContent='Tabla compartida: las personas con acceso ven y editan los mismos datos en tiempo real.';
       Promise.all([userNs?userNs.isOwner():false,userNs&&userNs.can?userNs.can('data.write'):null,userNs&&userNs.id?userNs.id():null]).then(function(v){
-        isOwner=!!v[0];realOwner=isOwner;try{if(isOwner&&new URLSearchParams(location.search).get('tab')==='casa')setTimeout(function(){syncTabs();setTab('casa');},300);}catch(e){}if(userNs&&userNs.role)userNs.role().then(function(r){myRoleRaw=r||'';if(typeof syncTabs==='function')syncTabs();peopleSig='';onData();});$('asUserBtn').hidden=!isOwner;canWrite=(v[1]!==false);myId=v[2]||null;if(myId)resolveNames([myId]).then(function(ch){if(ch){peopleSig='';onData();}});
+        isOwner=!!v[0];realOwner=isOwner;try{if(isOwner&&new URLSearchParams(location.search).get('tab')==='casa')setTimeout(function(){syncTabs();setTab('casa');},300);}catch(e){}if(userNs&&userNs.role)userNs.role().then(function(r){myRoleRaw=r||'';if(myRoleRaw==='coord'){['histBtn','actBtn','copyCsv'].forEach(function(id){if($(id))$(id).hidden=false;});HIST=null;histStale();}if(typeof syncTabs==='function')syncTabs();peopleSig='';onData();renderSessionBar();});$('asUserBtn').hidden=!isOwner;canWrite=(v[1]!==false);myId=v[2]||null;if(myId)resolveNames([myId]).then(function(ch){if(ch){peopleSig='';onData();}});
         if(!canWrite)$('status').textContent='Tabla compartida en modo lectura: puedes consultar, pero no modificar.';
         db.collection('sessions').orderBy('start','desc').limit(50).onSnapshot(function(s){var allS=s.docs.map(function(d){var x=d.data();return {id:d.id,name:x.name,title:x.title||null,loc:x.loc,locs:x.locs||null,rpath:x.rpath||null,start:x.start,end:x.end,cap:x.cap||0,deleted:x.deleted||0,reopened:x.reopened||0,autoClosed:!!x.autoClosed};});sessions=allS.filter(function(x){return !x.deleted;});delSessions=allS.filter(function(x){return x.deleted;});var nowAct=sessions.filter(function(x){return !x.end;}).map(function(x){return x.id;});if(prevActs){prevActs.forEach(function(id){var se=sess(id);if(se&&se.end&&nowAct.indexOf(id)<0&&endLocal!==id&&(isOwner||mySids[id]||viewSid===id))bigNote('end','<div class="bn-t">🏁 '+esc(sTitle(se))+' ha terminado</div><div class="bn-s">'+(se.autoClosed?'Cerrado automáticamente. ':'')+'Ya tienes el resumen listo para compartir.</div><button class="p" data-sum="'+id+'">Ver resumen</button>');});}prevActs=nowAct;if(viewSid&&!sessions.some(function(x){return x.id===viewSid;})){follow=true;viewSid=null;}patchSess();actives=sessions.filter(function(x){return !x.end;}).map(function(x){return x.id;});activeSid=actives[0]||null;subJoins();pickView();renderSessionBar();renderAlerts();setTimeout(autoCheck,1500);},function(){});
         if(isOwner&&canWrite)migrateLegacy();

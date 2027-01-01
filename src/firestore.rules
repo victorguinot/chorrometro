@@ -46,7 +46,8 @@ service cloud.firestore {
     }
     // Qué liadas puede leer cada uno (lo mantiene el servidor): las suyas y las que están en curso
     function accDoc() { return /databases/$(database)/documents/access/$(request.auth.uid); }
-    function canSeeSid(sid) { return isOwner() || (isMember() && (!exists(accDoc()) || sid in get(accDoc()).data.sids)); }
+    function isCoord() { return isMember() && role() == 'coord'; }
+    function canSeeSid(sid) { return isOwner() || isCoord() || (isMember() && (!exists(accDoc()) || sid in get(accDoc()).data.sids)); }
     match /access/{uid} {
       allow read: if signed() && (request.auth.uid == uid || isOwner());
       allow write: if false;
