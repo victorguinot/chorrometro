@@ -1872,7 +1872,9 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   /* huecos escalonados: desde cada chorro, uno cada «min» minutos hasta el siguiente (o hasta ahora) */
   var missMin={},missAmt={}; /* intervalo y cantidad elegidos en el menú para cada persona */
   function missSteps(p,se,L,min){var I=min*60000,now=Date.now(),end=Math.min(se.end||now,p.gone||now),pts=[Math.max(p.at||se.start,se.start)].concat(L.map(function(l){return l.ts;})).concat([end]),out=[];
-    for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1],lim=b-I*(i===pts.length-2?0.3:0.6);
+    /* tramo abierto (hasta ahora): el olvidado de la 1.ª hora solo se propone cuando ya han pasado 2 intervalos sin tomar (p. ej. a las 2 h, el de la 1 h) */
+    var open=end===now;
+    for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1],lim=b-I*(i===pts.length-2?(open?1:0.3):0.6);
       for(var x=a+I;x<=lim;x+=I)if(presentAt(p,se,x))out.push({ts:Math.round(x/60000)*60000,gap:b-a,from:a,to:b});}
     return out;}
   function missOf(p,all){var se=sess(viewSid);if(!p||!se||!(isActive(viewSid)||(all&&pastEdit()))||CUT[viewSid]||!cfg.min)return [];
