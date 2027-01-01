@@ -37,7 +37,7 @@ async function send(uid, tokens, msg) {
 
 /* Resumen compacto por liada (lasts/{sid}): último chorro de cada persona (l) y datos de cada persona (p).
    Lo mantienen los disparadores de logs y people, así «avisos» lee 1 documento por liada y minuto en vez de todos los chorros. */
-const pick = (x) => ({ name: x.name || '', at: x.at || 0, gone: x.gone || null, away: x.away || [], moves: x.moves || [] });
+const pick = (x) => ({ name: x.name || '', at: x.at || 0, gone: x.gone || null, away: x.away || [], moves: x.moves || [], fijo: x.fijo || null });
 async function rebuildLasts(sid) {
   const [pSnap, lSnap] = await Promise.all([db.collection('people').where('sid', '==', sid).get(), db.collection('logs').where('sid', '==', sid).select('pid', 'ts').get()]);
   const l = {}, p = {}, now = Date.now();
@@ -67,8 +67,9 @@ exports.avisos = onSchedule({ schedule: 'every 1 minutes', region: REGION, timeZ
     const last = L.l || {};
     const people = Object.keys(L.p || {}).map((id) => ({ id, ...L.p[id] }));
     // Salida automática: 4 h sin apuntar nada → se fue media hora después de su último chorro
+    // (no se aplica a quien el organizador ha colocado a mano en un sitio: people.fijo)
     for (const p of people) {
-      if (p.gone || (p.away || []).some((a) => a.f <= now && !a.t)) continue;
+      if (p.gone || p.fijo || (p.away || []).some((a) => a.f <= now && !a.t)) continue;
       const back = Math.max(0, ...(p.away || []).map((a) => a.t || 0));
       const ref = Math.max(last[p.id] || Math.max(p.at || 0, S.start || 0), back);
       if (now - ref < 4 * 3600000) continue;
