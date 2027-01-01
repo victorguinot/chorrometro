@@ -558,6 +558,8 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
       <div id="nightBox" class="night"></div>
       <h2 class="tblOnly" style="margin-top:24px;margin-bottom:2px">Presencia</h2><div class="msg tblOnly" style="margin:0 0 6px">Cuándo estuvo cada uno en la liada. Barra = presente (si hay varios sitios, su color es el sitio) · línea discontinua = ausente · puntos = chorros · 🏠 y contorno = anfitrión.</div>
       <div class="chart" id="ganttBox"></div>
+      <h2 class="tblOnly" style="margin-top:24px;margin-bottom:2px">Personas por hora</h2><div class="msg tblOnly" style="margin:0 0 6px">Cuánta gente había en la liada en cada hora: línea continua = máximo a la vez · discontinua = media de esa hora.</div>
+      <div class="chart tblOnly" id="pphBox"></div>
       <div id="routeSec" hidden><h2 class="tblOnly" style="margin-top:24px;margin-bottom:2px">🗺️ Rutas</h2><div class="msg tblOnly" style="margin:0 0 6px" id="routeMsg"></div><div id="routeBox"></div></div>
     </section>
   </div>
@@ -576,7 +578,7 @@ body.tvOn .bn{padding:28px 36px;font-size:1.5em;border-width:4px;border-radius:2
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js"></script>
 <script src="config.js?v=c246e2b9"></script>
-<script src="fb.js?v=092dd4ce"></script>
+<script src="fb.js?v=68305bbe"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});</script>
 <script>
 (function(){
@@ -2154,6 +2156,24 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     R.order.forEach(function(l,i){var lb=l.length>16?l.slice(0,15)+'…':l;g+='<circle cx="'+X(i)+'" cy="'+cy+'" r="9" style="fill:'+(isHouse(l)?'#f59e0b':'#3b82f6')+';stroke:var(--bg)" stroke-width="2"><title>'+esc(l)+'</title></circle><text x="'+X(i)+'" y="'+(cy+(i%2?28:-16))+'" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--ink)">'+(isHouse(l)?'🏠 ':'')+esc(lb)+'</text>';});
     box.innerHTML='<div class="chart" style="overflow:hidden"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rutas seguidas en la liada">'+g+'</svg></div>';
   }
+  /* 👥 personas por hora de la liada (gráfico de líneas) */
+  function renderPph(){var box=$('pphBox');if(!box)return;var W=box.clientWidth;if(!W)return;var se=sess(viewSid);
+    if(!se||!state.people.length){box.innerHTML='<div class="empty">Cuando haya gente en la liada, aquí verás cuántos había cada hora.</div>';return;}
+    var H=3600000,now=Date.now(),logs=state.logs,x0=se.start,x1=isActive(viewSid)?now:Math.max(se.end||0,logs.reduce(function(m,l){return Math.max(m,l.ts);},0),se.start+H);
+    var n=Math.max(1,Math.ceil((x1-x0)/H)),P=[];
+    for(var h=0;h<n;h++){var a=x0+h*H,b=Math.min(a+H,x1),mx=0,sum=0,k=0;for(var t=a;t<=b;t+=300000){var c=0;state.people.forEach(function(p){if(presentAt(p,se,t))c++;});if(c>mx)mx=c;sum+=c;k++;}P.push({h:h,a:a,mx:mx,av:k?sum/k:0});}
+    var top=Math.max(1,Math.max.apply(null,P.map(function(x){return x.mx;}))),st=top<=6?1:top<=15?2:top<=40?5:10;top=Math.ceil(top/st)*st;
+    var L=34,R=12,T=24,B=30,Ht=240,iw=W-L-R,ih=Ht-T-B,X=function(i){return L+(n===1?iw/2:i*iw/(n-1));},Y=function(v){return T+ih-v*ih/top;};
+    var g='';for(var v=0;v<=top;v+=st)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+v+'</text>';
+    var ev=Math.max(1,Math.ceil(n/Math.max(1,Math.floor(iw/46))));
+    P.forEach(function(x,i){if(i%ev&&i!==n-1)return;var d=new Date(x.a);g+='<text x="'+X(i)+'" y="'+(Ht-14)+'" text-anchor="middle" font-size="11" fill="var(--mut)">H'+(i+1)+'</text><text x="'+X(i)+'" y="'+(Ht-2)+'" text-anchor="middle" font-size="9" fill="var(--mut)">'+String(d.getHours()).padStart(2,'0')+'h</text>';});
+    var path=function(f){return P.map(function(x,i){return (i?'L':'M')+X(i).toFixed(1)+','+Y(f(x)).toFixed(1);}).join('');};
+    g+='<path d="'+path(function(x){return x.av;})+'" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/>';
+    g+='<path d="'+path(function(x){return x.mx;})+'" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>';
+    P.forEach(function(x,i){var d=new Date(x.a);g+='<circle cx="'+X(i)+'" cy="'+Y(x.mx)+'" r="4" fill="var(--acc)"><title>Hora '+(i+1)+' ('+hhmm(x.a)+'–'+hhmm(Math.min(x.a+H,x1))+'): máximo '+x.mx+' · media '+(Math.round(x.av*10)/10).toString().replace('.',',')+'</title></circle>';});
+    var best=P.reduce(function(m,x){return x.mx>m.mx?x:m;},P[0]);
+    g+='<text x="'+X(best.h)+'" y="'+(Y(best.mx)-8)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">'+best.mx+'</text>';
+    box.innerHTML='<svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="Personas por hora de la liada">'+g+'</svg>';}
   function renderGantt(){
     var box=$('ganttBox');if(!box)return;
     if(!box.clientWidth){ganttW=0;return;}ganttW=box.clientWidth;
@@ -2533,7 +2553,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     var sig=state.people.map(function(p){return p.id+p.name+(p.gone||'');}).join('|')+'|'+viewSid+'|'+actives.join(',')+'|'+(function(){var m=myPerson();return m?m.id:'';})();var lsig=state.logs.length+':'+state.logs.reduce(function(m,l){return Math.max(m,l.ts||0);},0);
     if(sig!==peopleSig){peopleSig=sig;plLogSig=lsig;renderForm();renderPeople();}else if(lsig!==plLogSig){plLogSig=lsig;renderPeople();refreshQuick();}updWhoLoc();renderMeCard();
     freezeSlots();
-    renderSpots();renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderRoutes();tickScreen();if(tvOn)renderTV();setTimeout(renderMiss,1200);
+    renderSpots();renderMatrix();renderOdd();renderSummary();renderChRecs();renderAlerts();renderChart();renderGantt();renderPph();renderRoutes();tickScreen();if(tvOn)renderTV();setTimeout(renderMiss,1200);
     if(editing&&!getLog(editing)){editing=null;delLog=false;renderEditor();}
   }
   function renderAll(){peopleSig='';onData();renderEditor();renderSessionBar();}

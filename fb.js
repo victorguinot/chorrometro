@@ -12,8 +12,10 @@
   /* App Check: demuestra que las peticiones vienen de esta web (invisible para el usuario) */
   try {
     var ac = window.CHORRO_APPCHECK;
+    /* sin conexión no se activa: reCAPTCHA no puede cargar y dejaría colgado el inicio de sesión; se activa al volver la cobertura */
+    var acOn = function () { if (acOn.done) return; acOn.done = true; firebase.appCheck().activate(ac.ent ? new firebase.appCheck.ReCaptchaEnterpriseProvider(ac.key) : new firebase.appCheck.ReCaptchaV3Provider(ac.key), true); };
     if (ac && ac.key && firebase.appCheck && /^https:$/.test(location.protocol)) {
-      firebase.appCheck().activate(ac.ent ? new firebase.appCheck.ReCaptchaEnterpriseProvider(ac.key) : new firebase.appCheck.ReCaptchaV3Provider(ac.key), true);
+      if (navigator.onLine) acOn(); else window.addEventListener('online', function () { try { acOn(); } catch (e) {} });
     }
   } catch (e) { console.warn('App Check', e); }
   var auth = firebase.auth(), fs = firebase.firestore();
@@ -98,8 +100,21 @@
     document.getElementById('gFix').onclick = function () { this.disabled = true; this.textContent = 'Limpiando…'; var done = function () { location.reload(); }; try { fs.terminate().then(function () { return fs.clearPersistence(); }).then(done, done); } catch (e) { done(); } setTimeout(done, 6000); };
   }, 12000);
 
+  /* 📴 sin conexión: si la sesión no termina de arrancar, se entra con la cuenta guardada en el móvil; lo apuntado se sube al volver la cobertura */
+  var authFired = false;
+  setTimeout(function () {
+    if (authFired || me) return;
+    var saved = null, okUid = null, rl = 'viewer';
+    try { saved = JSON.parse(localStorage.getItem('chorro-me') || 'null'); okUid = localStorage.getItem('chorro-ok'); rl = localStorage.getItem('chorro-role') || 'viewer'; } catch (e) {}
+    if (!saved || !saved.uid || saved.uid !== okUid) return;
+    me = saved; member = { status: 'approved', role: rl, name: saved.displayName || '' }; hide(); resolveReady(); addMembersBtn();
+    if (!navigator.onLine) netShow();
+  }, navigator.onLine ? 8000 : 2500);
   auth.onAuthStateChanged(function (u) {
+    authFired = true;
     if (unMem) { unMem(); unMem = null; }
+    if (u) { try { localStorage.setItem('chorro-me', JSON.stringify({ uid: u.uid, displayName: u.displayName || '', email: u.email || '', photoURL: u.photoURL || '' })); } catch (e) {} }
+    if (!u && me && !navigator.onLine) return; /* sin conexión no se echa a quien ya estaba dentro */
     me = u;
     if (!u) { if (inApp()) { openOutside(); return; } show('<p>Registro de chorros del grupo. Entra con tu cuenta de Google; el organizador aprobará tu acceso.</p><button id="gIn">Entrar con Google</button>'); bind(); return; }
     var ref = fs.doc('members/' + u.uid);
