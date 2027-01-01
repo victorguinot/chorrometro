@@ -724,16 +724,18 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
     else{(state.activity=state.activity||[]).push(o);saveLocal();renderAct();}
   }
   var skipAsk=null;
-  function askLoc(P,se,ts,why,full){return new Promise(function(res,rej){var m=$('shareModal'),cur=plocAt(P,se,ts)||'',sp=nowSpots(se).map(function(x){return {loc:x.loc,names:x.names.filter(function(n){return n!==P.name;})};}).filter(function(x){return x.names.length;}),seen={};sp.forEach(function(x){seen[nrm(x.loc)]=1;});
+  /* pref: sitio que sale como principal (si no, donde estaba) */
+  function askLoc(P,se,ts,why,full,pref){return new Promise(function(res,rej){var m=$('shareModal'),cur=pref||plocAt(P,se,ts)||'',sp=nowSpots(se).map(function(x){return {loc:x.loc,names:x.names.filter(function(n){return n!==P.name;})};}).filter(function(x){return x.names.length;}),seen={};sp.forEach(function(x){seen[nrm(x.loc)]=1;});
     var others=[];mainPath(se).concat(sidePlaces(se)).forEach(function(l){if(l&&!seen[nrm(l)]){seen[nrm(l)]=1;others.push(l);}});
-    var done=function(v){m.hidden=true;m.innerHTML='';if(v==null)rej(new Error('cancel'));else res(v);};
+    var done=function(v){m.hidden=true;m.innerHTML='';if(v==null)rej(Object.assign(new Error('cancel'),{cancel:true}));else res(v);};
+    var known=[];allLocs().concat(Object.keys(placesMeta||{}).map(function(k){return placesMeta[k].name;})).forEach(function(l){if(l&&!known.some(function(z){return nrm(z)===nrm(l);}))known.push(l);});
     m.innerHTML='<div class="sm-card"><div class="sm-head"><b>📍 ¿Dónde está '+esc(P.name)+'?</b><button class="s" id="alX" type="button">Cancelar</button></div><div class="msg" style="margin:0 0 10px">'+esc(full||(why+'. Elige dónde está para apuntar bien el chorro.'))+'</div>'+
       sp.map(function(x,i){return '<button class="'+(nrm(x.loc)===nrm(cur)||(!cur&&!i)?'go':'s')+'" data-al="'+esc(x.loc)+'" type="button" style="display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px"><b>'+esc(x.loc)+'</b>'+hostMark(x.loc)+' <span class="msg">· '+x.names.length+' '+(x.names.length===1?'persona':'personas')+': '+esc(x.names.slice(0,6).join(', '))+(x.names.length>6?'…':'')+'</span></button>';}).join('')+
       (others.length?'<div class="msg" style="margin:6px 0 4px">Otros sitios de la liada</div><div class="cfgRow" style="flex-wrap:wrap;gap:6px">'+others.map(function(l){return '<button class="s" data-al="'+esc(l)+'" type="button" style="width:auto">'+esc(l)+'</button>';}).join('')+'</div>':'')+
-      '<div class="cfgRow" style="gap:6px;margin-top:8px"><input id="alN" placeholder="Otro sitio…" maxlength="40" style="flex:1"><button class="s" id="alOk" type="button" style="width:auto">OK</button></div></div>';
+      '<div class="cfgRow" style="gap:6px;margin-top:8px"><input id="alN" list="alL" placeholder="➕ Otro sitio…" maxlength="40" autocomplete="off" style="flex:1"><datalist id="alL">'+known.map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist><button class="s" id="alOk" type="button" style="width:auto">OK</button></div></div>';
     m.hidden=false;m.onclick=function(e){if(e.target===m)done(null);};$('alX').onclick=function(){done(null);};
     m.querySelectorAll('[data-al]').forEach(function(b){b.onclick=function(){done(b.dataset.al);};});
-    $('alOk').onclick=function(){var v=$('alN').value.trim().replace(/\s+/g,' ');if(v)done(v);};$('alN').onkeydown=function(e){if(e.key==='Enter')$('alOk').click();};});}
+    $('alOk').onclick=function(){var v=$('alN').value.trim().replace(/\s+/g,' ');if(v)done(known.filter(function(l){return nrm(l)===nrm(v);})[0]||v);};$('alN').onkeydown=function(e){if(e.key==='Enter')$('alOk').click();};});}
   /* al volver a la liada: si la gente está en otro sitio que donde la dejó, pregunta dónde está ahora */
   function backAsk(pid,tries){var se=sess(viewSid),p=pById(pid);if(!se||!p||!isActive(se.id))return;
     if(CUT[se.id]||p.gone){if((tries||0)<12)setTimeout(function(){backAsk(pid,(tries||0)+1);},500);return;}
@@ -745,16 +747,11 @@ function amtOptions(cur){var l=AMOUNTS.slice();if(cur!=null&&l.indexOf(cur)<0){l
       db.doc('people/'+p.id).update({moves:mv}).then(function(){p.moves=mv;logAct({act:'mymove',pname:p.name,loc:loc});say('📍 '+p.name+' está en '+loc+'.');},fail);},function(){});}
   function nowSpots(se){var now=Date.now(),g={},ord=[];state.people.forEach(function(p){if(!presentAt(p,se,now))return;var l=plocAt(p,se,now);if(!l)return;var k=nrm(l);if(!g[k]){g[k]={loc:l,names:[]};ord.push(k);}g[k].names.push(p.name);});
     return ord.map(function(k){return g[k];}).sort(function(a,b){return b.names.length-a.names.length;});}
-  function askSpot(n,spots){return new Promise(function(res,rej){var m=$('shareModal'),done=function(v){m.hidden=true;m.innerHTML='';if(v==null){var e=new Error('cancel');e.cancel=true;rej(e);}else res(v);};
-    m.innerHTML='<div class="sm-card"><div class="sm-head"><b>📍 ¿Dónde está '+esc(n)+'?</b><button class="s" id="spX" type="button">Cancelar</button></div><div class="msg" style="margin:0 0 10px">Ahora mismo la gente está repartida en '+spots.length+' sitios.</div>'+
-      spots.map(function(x,i){return '<button class="'+(i?'s':'go')+'" data-spot="'+i+'" type="button" style="display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px"><b>'+esc(x.loc)+'</b>'+hostMark(x.loc)+' <span class="msg">· '+x.names.length+' '+(x.names.length===1?'persona':'personas')+': '+esc(x.names.slice(0,6).join(', '))+(x.names.length>6?'…':'')+'</span></button>';}).join('')+'</div>';
-    m.hidden=false;m.onclick=function(e){if(e.target===m)done(null);};$('spX').onclick=function(){done(null);};
-    m.querySelectorAll('[data-spot]').forEach(function(b){b.onclick=function(){done(spots[+b.dataset.spot].loc);};});});}
+  /* alguien nuevo: siempre se pregunta dónde está (sitios con gente, otros de la liada o uno nuevo); el que más gente tiene sale como principal */
   function opAddPerson(n){
     var se=db&&viewSid&&isActive(viewSid)?sess(viewSid):null,spots=se?nowSpots(se):[];
-    if(spots.length>1)return askSpot(n,spots).then(function(loc){return opAddPerson0(n,nrm(loc)===nrm(locAtTs(se,Date.now()))?null:loc);});
-    if(spots.length===1&&nrm(spots[0].loc)!==nrm(locAtTs(se,Date.now())))return opAddPerson0(n,spots[0].loc);
-    return opAddPerson0(n,null);
+    if(!spots.length)return opAddPerson0(n,null);
+    return askLoc({name:n,moves:[]},se,Date.now(),'',(n===myAcct?'Llegas':'Llega')+' a la liada. Elige el sitio o escribe uno nuevo.',spots[0].loc).then(function(loc){return opAddPerson0(n,nrm(loc)===nrm(locAtTs(se,Date.now())||'')?null:loc);});
   }
   function opAddPerson0(n,loc){
     var la={act:'addp',pname:n};if(loc)la.loc=loc;logAct(la);
