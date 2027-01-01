@@ -1061,7 +1061,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
           '<datalist id="rtDl">'+allLocs().map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist><div class="msg" style="margin:0 0 6px;flex:1 1 100%">Los sitios de cada persona se editan en su 🕓 Horas y sitios (o con 📍 Mover gente).</div><div class="rtrow"><button class="go" id="rtGo">Guardar</button></div><div class="msg" id="rtMsg" style="margin:0"></div></div>';}
       if(v&&schOpen)h+='<div class="srow"><label>Inicio <input type="datetime-local" id="schS" value="'+localInput(v.start)+'"></label>'+(v.end?'<label>Fin <input type="datetime-local" id="schE" value="'+localInput(v.end)+'"></label>':'<span class="msg" style="margin:0">Sigue en curso (sin hora de fin)</span>')+'<button class="'+(schKey?'w':'go')+'" id="schGo">'+(schKey?'Guardar igualmente':'Guardar horario')+'</button>'+(schWarn?'<span class="msg" style="margin:0;color:var(--warn)">'+esc(schWarn)+'</span>':'')+'</div>';
       if(v&&!live)h+='<button id="sReo" class="go">Reabrir liada</button>';
-      if(v)h+='<button id="sDel" class="w" title="Eliminar esta liada">'+(delPending===v.id?'¿Eliminar '+esc(sTitle(v))+'? Pulsa otra vez':'Eliminar liada')+'</button>';
+      if(v)h+='<button id="sDel" class="w" title="Eliminar esta liada">'+('Eliminar liada')+'</button>';
     }
     if(!isOwner&&live&&db&&can('move'))h+='<button id="lBtn">'+(locOpen?'Cancelar':'🚶 Mover gente')+'</button>';
     if(live&&locOpen&&(isOwner||can('move'))){var prs=state.people.filter(function(p){return !p.gone;});h+='<div class="srow"><span>Nueva ubicación:</span>'+locSel('lLoc')+'<input id="lName" placeholder="Nombre (p. ej. Pol)" maxlength="30" aria-label="Nueva ubicación"><label>desde <input type="datetime-local" id="lAt" min="'+localInput(v.start)+'" value="'+localInput(Date.now())+'"></label><button class="lnk" id="lAt0" type="button">desde el inicio</button><button class="go" id="lGo">Cambiar</button></div>'+
@@ -1116,7 +1116,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       var tl=locTimeline(se);if(tl.length){tl=tl.map(function(x,i){return {loc:x.loc,at:i===0?ns:x.at};});upd.locs=tl;}
       db.doc('sessions/'+se.id).update(upd).then(function(){logAct({act:'sched',name:sTitle(se),s:ns,e:ne});schOpen=false;schWarn=null;schKey=null;say('Horario de '+sTitle(se)+' actualizado.');renderSessionBar();onData();},fail);
     };
-    if($('sDel'))$('sDel').onclick=function(){var sid=viewSid;if(delPending!==sid){delPending=sid;renderSessionBar();setTimeout(function(){if(delPending===sid){delPending=null;renderSessionBar();}},8000);return;}delPending=null;deleteChill(sid);};
+    if($('sDel'))$('sDel').onclick=function(){askDelChill(viewSid);};
     if($('sCap'))$('sCap').onchange=function(){var x=parseFloat(this.value)||0,sid=viewSid;db.doc('sessions/'+sid).update({cap:x}).then(function(){logAct({act:'cap',cap:x});say(x?'Tope por persona: '+fmt(x)+' ml.':'Sin tope por persona.');},fail);};
     if($('sAuto'))$('sAuto').onchange=function(){var x=parseInt(this.value,10)||0;db.doc('meta/settings').set({autoCloseH:x},{merge:true}).then(function(){say(x?'Cierre automático tras '+x+' h sin chorros.':'Cierre automático desactivado.');},fail);};
     if($('sSel'))$('sSel').onchange=function(e){var x=e.target.value;if(!x)return;follow=isActive(x);if(follow){try{localStorage.setItem('fichajes-view',x);}catch(er){}}endPending=false;locOpen=false;schOpen=false;schWarn=null;setView(x);};
@@ -4122,6 +4122,16 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     }).then(function(){logAct({act:'reopen',sid:sid,name:sTitle(se)});follow=true;try{localStorage.setItem('fichajes-view',sid);}catch(e){}say(sTitle(se)+' vuelve a estar en curso.');renderSessionBar();onData();},fail);
   }
   /* eliminar liadas */
+  /* 🗑️ eliminar una liada siempre pide confirmación en una ventana aparte (con lo que se va a eliminar) */
+  function askDelChill(sid){var se=sess(sid),m=$('shareModal');if(!se||!db||!m)return;
+    var isV=sid===viewSid,np=isV?state.people.length:null,nl=isV?state.logs.length:null,live=isActive(sid);
+    m.hidden=false;m.innerHTML='<div class="sm-card" role="alertdialog" aria-labelledby="dcT"><div class="sm-head"><b id="dcT">🗑️ ¿Eliminar esta liada?</b></div>'+
+      '<div style="font-size:1.1em;font-weight:700;margin:4px 0">'+esc(sTitle(se))+'</div><div class="msg" style="margin:0 0 10px">'+new Date(se.start).toLocaleString('es-ES',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(np!==null?' · '+np+(np===1?' persona':' personas')+' · '+nl+(nl===1?' chorro':' chorros'):'')+'</div>'+
+      (live?'<div class="msg" style="margin:0 0 10px;color:#e0753a;font-weight:600">⚠️ Está en curso: se terminará y dejará de verse.</div>':'')+
+      '<div class="msg" style="margin:0 0 12px">Desaparecerá para todos. Podrás recuperarla desde 🗂️ Historial → «Liadas eliminadas».</div>'+
+      '<div style="display:flex;gap:8px"><button class="p" id="dcNo" type="button" style="flex:1">Cancelar</button><button class="w" id="dcOk" type="button" style="flex:1" disabled>🗑️ Sí, eliminar (3)</button></div></div>';
+    var close=function(){clearInterval(t);m.hidden=true;m.innerHTML='';m.onclick=null;},n=3,t=setInterval(function(){n--;var b=$('dcOk');if(!b){clearInterval(t);return;}if(n>0)b.textContent='🗑️ Sí, eliminar ('+n+')';else{clearInterval(t);b.disabled=false;b.textContent='🗑️ Sí, eliminar';}},1000);
+    $('dcNo').onclick=close;m.onclick=function(e){if(e.target===m)close();};$('dcOk').onclick=function(){close();deleteChill(sid);};setTimeout(function(){if($('dcNo'))$('dcNo').focus();},50);}
   function deleteChill(sid){
     var se=sess(sid);if(!se||!db)return;
     var now=Date.now(),upd={deleted:now};if(!se.end)upd.end=now;
