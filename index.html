@@ -394,6 +394,10 @@ button.multibtn{display:flex;align-items:center;justify-content:center;gap:10px;
 .msop{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin:0 0 12px}.msop label{display:block;margin:0}.msop select{width:100%;margin:4px 0 0}
 .msk .mnm{font-size:17px}.msh+.cfgRow{flex-wrap:wrap}
 .msft{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--surf);padding:8px 0 calc(env(safe-area-inset-bottom,0px) + 14px);margin:10px 0 -14px;z-index:2}.msft .p{margin:0;padding:15px;font-size:18px}.msft .s{width:100%;margin:8px 0 0;padding:12px}
+/* 📍 dónde estás: botón grande para cambiar de sitio y otro para comprobarlo con el GPS */
+.wlr{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}.wlr .wlb{flex:6 1 200px;min-width:0;display:flex;align-items:center;gap:10px;min-height:56px;margin:0;padding:8px 12px;text-align:left;color:var(--ink);border:1px solid var(--line);border-radius:6px;box-sizing:border-box}
+.wlr button.wlb{border:1.5px solid var(--acc);background:var(--tint)}.wlr .wli{font-size:24px;line-height:1;flex:none}.wlr .wlt{flex:1;min-width:0}.wlr small{display:block;font-size:12.5px;color:var(--mut);font-weight:400}.wlr .wlt b{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.wlr .wlc{flex:none;color:var(--acc);font-weight:700;font-size:14px}
+.wlr .wlg{flex:1 0 84px;min-height:44px;margin:0;padding:6px 4px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:3px 8px;color:var(--ink)}
 .quickrow{display:flex;gap:8px}.quickrow .qbtn{flex:1;margin:0;padding:14px 6px;font-size:18px;font-weight:700}
 .quickme{width:100%;font-size:17px;padding:14px 12px;margin:0}
 .wholoc{font-size:13px;color:var(--mut);margin:4px 0 0;min-height:1em}.wholoc .lnk{font-size:13px}
@@ -1236,9 +1240,10 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   function updWhoLoc(){var el=$('whoLoc');if(!el)return;var se=sess(viewSid),w=$('who'),p=w&&pById(w.value),now=Date.now();
     if(!se||!p||!isActive(viewSid)||p.gone){el.innerHTML='';return;}
     var l=plocAt(p,se,now)||'',me=myPerson(),mine=me&&me.id===p.id,canC=db&&((mine&&can('myloc'))||isOwner||can('move')||can('times'));
-    el.innerHTML='📍 '+(mine?'Estás en ':'Está en ')+'<b>'+esc(l||'—')+'</b>'+hostMark(l)+(canC?' · <button class="lnk" id="whoLocC" type="button">cambiar</button>':'')+(mine&&navigator.geolocation?' · <button class="lnk" id="gpsC" type="button">📡 comprobar</button>':'')+(mine?gpsLine():(gpsBadge(p,se,now)?'<div class="msg">'+gpsBadge(p,se,now)+'</div>':''));
+    var gps=mine&&navigator.geolocation;
+    el.innerHTML='<div class="wlr">'+(canC?'<button class="s wlb" id="whoLocC" type="button" aria-label="'+(mine?'Estás en ':'Está en ')+esc(l||'—')+'. Cambiar sitio"><span class="wli" aria-hidden="true">📍</span><span class="wlt"><small>'+(mine?'Estás en':'Está en')+'</small><b>'+esc(l||'—')+hostMark(l)+'</b></span><span class="wlc">Cambiar</span></button>':'<div class="wlb"><span class="wli" aria-hidden="true">📍</span><span class="wlt"><small>'+(mine?'Estás en':'Está en')+'</small><b>'+esc(l||'—')+hostMark(l)+'</b></span></div>')+(gps?'<button class="s wlg" id="gpsC" type="button"><span class="wli" aria-hidden="true">📡</span><small>Comprobar</small></button>':'')+'</div>'+(mine?gpsLine():(gpsBadge(p,se,now)?'<div class="msg">'+gpsBadge(p,se,now)+'</div>':''));
     if($('whoLocC'))$('whoLocC').onclick=function(){if(mine)openMyLoc();else openRec(p.id);};
-    if($('gpsC'))$('gpsC').onclick=function(){this.textContent='📡 comprobando…';gpsCheck(true);};
+    if($('gpsC'))$('gpsC').onclick=function(){this.disabled=true;this.querySelector('small').textContent='Buscando…';gpsCheck(true).then(updWhoLoc);};
     if($('gpsGo'))$('gpsGo').onclick=function(){var nm=GPSR.near;GPSR=null;openMyLoc(nm);};
     if($('gpsPin'))$('gpsPin').onclick=function(){var r=GPSR,k=plKey(r.cur);var o=placesMeta[k]||{};o.name=o.name||r.cur;o.lat=r.c.lat;o.lng=r.c.lng;placesMeta[k]=o;wq(db.doc('places/'+k).set({name:o.name,lat:r.c.lat,lng:r.c.lng,at:Date.now()},{merge:true}));GPSR=null;gpsCheck(false);say('📌 Ubicación de '+r.cur+' guardada');};}
   function renderForm(){setTimeout(doAnotar,0);
