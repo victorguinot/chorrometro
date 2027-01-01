@@ -1903,7 +1903,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
   }
   function openMiss(pid){var m=$('shareModal'),se=sess(viewSid),p=pById(pid);if(!m||!se||!p)return;
     var me=myPerson(),mine=!!(me&&me.id===pid),ua=usualAmt(pid),busy=false,LT=lastTs(pid);
-    var R=missOf(p).slice().reverse().map(function(g){return {ts:g.ts,amt:ua,on:false};});
+    var R=missOf(p).slice().sort(function(x,y){return x.ts-y.ts;}).map(function(g){return {ts:g.ts,amt:ua,on:false};});
     missOpen=true;missAuto=false;
     var close=function(){m.hidden=true;m.innerHTML='';m.onclick=null;missOpen=false;missSig='';renderMiss();};
     var others=state.people.filter(function(q){return q.id!==pid;}).sort(function(a,b){return a.name.localeCompare(b.name,'es',{sensitivity:'base'});});
@@ -3960,10 +3960,20 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     try{renderPlaces2(box);}catch(e){console.error(e);box.innerHTML='<div class="empty">Error al mostrar los lugares: '+esc(e&&e.message||e)+' <button class="s" id="plRetry" type="button" style="width:auto">Reintentar</button></div>';$('plRetry').onclick=function(){plData=null;renderPlaces();};}
   }
   /* dueño de una casa en su ficha: quién es, o aviso + propuesta si su nombre coincide con alguien */
+  /* de quién parece ser una casa por su nombre: alguien que se llama igual («Tsetsi», «Santino y Dubart»); si ya es casa, también quien da
+     comienzo al nombre («Dario Madrid» → Dario) o, si no hay nadie, el propio nombre («Max»). Solo es una propuesta: se confirma guardando */
+  function ownerGuess(nm,tp,all){nm=(nm||'').trim();if(!nm||(tp&&tp!=='casa'))return [];
+    var bare=function(k){return k.replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();},ks=Object.keys(all),out=[],add=function(n){if(!out.some(function(x){return canon(x)===canon(n);}))out.push(n);};
+    /* primero el nombre exacto; si no, sin contar emojis. Con dos posibles (Víctor 🐙 y Victor 🇧🇷) no se propone a ninguno */
+    var find=function(x){var k=canon(x);if(all[k])return [k];var b=bare(k);return b?ks.filter(function(z){return bare(z)===b;}):[];};
+    var w=find(nm);if(w.length===1)return [all[w[0]]];if(w.length)return [];
+    nm.split(/\s+y\s+|\s+i\s+|\s+e\s+|\s*[,&+\/]\s*/i).map(function(x){return x.trim();}).filter(Boolean).forEach(function(x){var f=find(x);if(f.length===1)add(all[f[0]]);if(f.length||tp!=='casa')return;
+      var b=bare(canon(x)),c=ks.filter(function(k){return bare(k)&&b.indexOf(bare(k)+' ')===0;});if(c.length===1)add(all[c[0]]);else if(!c.length)add(x);});
+    return out;}
   function plOwnerLine(o,ed){var m=o.meta,nm=m.name||o.name;if(m.type&&m.type!=='casa')return '';
     var ow=Array.isArray(m.owners)?m.owners:[];if(ow.length)return '<div class="msg" style="margin:4px 0 0">🏠 '+(ow.length===1?'Dueño':'Dueños')+': <b>'+esc(ow.join(', '))+'</b></div>';
     var all={};((plData&&plData.people)||[]).concat(state.people).forEach(function(p){if(p.name)all[canon(p.name)]=p.name;});
-    var parts=nm.split(/\s+y\s+|\s+i\s+|\s*[,&+\/]\s*/i).map(function(x){return canon(x.trim());}).filter(Boolean),sug=Object.keys(all).filter(function(k){return k===canon(nm)||parts.indexOf(k)>=0;}).map(function(k){return all[k];});
+    var sug=ownerGuess(nm,m.type,all);
     if(!m.type&&!sug.length&&!isHouse(nm))return '';
     return '<div class="oddw" style="margin:6px 0 0;padding:6px 10px"><b>⚠️ Casa sin dueño</b>'+(sug.length?' · ¿Es de '+esc(sug.join(' y '))+'?'+(ed?' '+sug.map(function(n){return '<button class="s" type="button" data-plown="'+esc(o.k)+'" data-n="'+esc(n)+'" style="width:auto;margin:4px 6px 0 0">🏠 Asignar a '+esc(n)+'</button>';}).join(''):''):(ed?' · Pulsa ✎ Editar para elegir quién vive aquí.':''))+'</div>';}
   function renderPlaces2(box){
@@ -3987,8 +3997,8 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
     if(negH)h+='<h3 style="margin:14px 0 6px">🙃 Récords al revés</h3><div class="rgrid">'+negH+'</div>';
     h+=L.map(function(o){var m=o.meta,op=plOpen===o.k;return '<div class="plc"><div class="ph"><b>'+esc(m.name||o.name)+'</b><span class="msg" style="margin:0">'+(m.type?ptype(m.type):'')+'</span></div><div class="plk">'+[[fmt(o.ml),'ml'],[o.n,o.n===1?'chorro':'chorros'],[o.nch,kindWord(o.meta.name||o.name,o.nch)],[o.npp,o.npp===1?'persona':'personas'],[fmt(Math.round(o.h*10)/10),'h'],[o.h>=0.5&&o.n?fmt(Math.round(o.ml/o.h*100)/100):'—','ml/h'],[o.gn?dur(o.gs/o.gn):'—','de media entre chorros']].map(function(x){return '<span><b>'+x[0]+'</b> '+x[1]+'</span>';}).join('')+'</div>'+(PB[o.k]?'<div class="medals" style="margin-top:6px">'+PB[o.k].map(function(x){return '<span class="medal">'+esc(x)+'</span>';}).join('')+'</div>':'')+
       '<div class="msg" style="margin:4px 0 0">'+(m.lat!=null?(m.lat2!=null?'🛤️ '+esc(m.addr||(m.lat.toFixed(3)+', '+m.lng.toFixed(3)))+' → '+esc(m.addr2||(m.lat2.toFixed(3)+', '+m.lng2.toFixed(3))):'📍 '+(m.addr?esc(m.addr)+' · ':'')+m.lat.toFixed(5)+', '+m.lng.toFixed(5)):'Sin ubicación')+'</div>'+plOwnerLine(o,ed)+
-      (ed?(op?'<div class="pf"><input id="plN" value="'+esc(m.name||o.name)+'" maxlength="40" placeholder="Nombre"><select id="plT"><option value="">Tipo…</option>'+PTYPES.map(function(t){return '<option value="'+t[0]+'"'+(m.type===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select></div>'+
-        '<div id="plOwW"'+(!m.type||m.type==='casa'?'':' hidden')+'><div class="pf"><b style="font-size:13px">🏠 Dueños de la casa</b><span class="msg" style="margin:0">Quién vive aquí (cuentan como anfitriones). Si no marcas a nadie, se adivina por el nombre del sitio.</span></div><div class="pf" id="plOw" style="flex-wrap:wrap;gap:6px"></div><div class="pf"><input id="plOwN" placeholder="Otra persona…" maxlength="30"><button class="s" id="plOwA" type="button">+ Añadir</button></div></div>'+
+      (ed?(op?'<div class="pf"><input id="plN" value="'+esc(m.name||o.name)+'" maxlength="40" placeholder="Nombre"><select id="plT"><option value="">Tipo…</option>'+PTYPES.map(function(t){return '<option value="'+t[0]+'"'+(m.type===t[0]?' selected':'')+'>'+t[1]+'</option>';}).join('')+'</select></div><div class="msg" id="plTp" style="margin:4px 0 0;color:var(--amb)" hidden></div>'+
+        '<div id="plOwW"'+(!m.type||m.type==='casa'?'':' hidden')+'><div class="pf"><b style="font-size:13px">🏠 Dueños de la casa</b><span class="msg" style="margin:0">Quién vive aquí (cuentan como anfitriones). Se propone por el nombre del sitio; puedes cambiarlo.</span></div><div class="pf" id="plOw" style="flex-wrap:wrap;gap:6px"></div><div class="pf"><input id="plOwN" placeholder="Otra persona…" maxlength="30"><button class="s" id="plOwA" type="button">+ Añadir</button></div></div>'+
         '<div class="pf"><b id="plL1" style="font-size:13px">'+(m.type==='transp'?'Origen':'Ubicación')+'</b></div><div class="pf"><input id="plQ" placeholder="Dirección o pega un enlace de Google Maps / coordenadas" value="'+esc(m.addr||'')+'"><button class="s" id="plFind" type="button">🔎 Buscar</button><button class="s" id="plGeo" type="button">📍 Estoy aquí</button></div><div class="plres" id="plRes"></div>'+
         '<div class="pf"><span class="msg" style="margin:0" id="plCur"></span></div>'+
         '<div id="plDst"'+(m.type==='transp'?'':' hidden')+'><div class="pf"><b style="font-size:13px">Destino</b><span class="msg" style="margin:0">Para trayectos (tren, avión, coche…): se dibuja una línea de origen a destino.</span></div><div class="pf"><input id="plQ2" placeholder="Estación, aeropuerto, ciudad o coordenadas" value="'+esc(m.addr2||'')+'"><button class="s" id="plFind2" type="button">🔎 Buscar</button><button class="s" id="plGeo2" type="button">📍 Estoy aquí</button></div><div class="plres" id="plRes2"></div><div class="pf"><span class="msg" style="margin:0" id="plCur2"></span></div></div>'+
@@ -4019,15 +4029,19 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
       show();return show;
     }
     var show=slot('',cur),show2=slot('2',cur2);
-    $('plT').onchange=function(){var t=this.value==='transp';$('plDst').hidden=!t;$('plL1').textContent=t?'Origen':'Ubicación';$('plOwW').hidden=!(this.value===''||this.value==='casa');};
+    $('plT').onchange=function(){var t=this.value==='transp';$('plDst').hidden=!t;$('plL1').textContent=t?'Origen':'Ubicación';$('plOwW').hidden=!(this.value===''||this.value==='casa');$('plTp').hidden=true;reGuess();};
     var owSel=Array.isArray(m.owners)?m.owners.slice():[],owAll={};
     (function(){var D=plData||{people:[]};(D.people||[]).forEach(function(p){if(p.name)owAll[canon(p.name)]=p.name;});state.people.forEach(function(p){if(p.name)owAll[canon(p.name)]=p.name;});
-      if(!Array.isArray(m.owners)){var nm=m.name||o.name;Object.keys(owAll).forEach(function(k){if(isHostOf(nm,k))owSel.push(owAll[k]);});owSel._auto=true;}})();
+      if(!Array.isArray(m.owners)||(m.type==='casa'&&!m.owners.length)){owSel=ownerGuess(m.name||o.name,m.type,owAll);owSel._auto=true;
+        /* sin tipo y con nombre de persona: se propone «Casa» */
+        if(!m.type&&owSel.length){$('plT').value='casa';$('plTp').textContent='Propuesto: 🏠 Casa, por el nombre. Pulsa Guardar para confirmarlo.';$('plTp').hidden=false;}}})();
+    /* mientras no se toquen los dueños a mano, la propuesta sigue al nombre y al tipo */
+    function reGuess(){if(!owSel._auto)return;owSel=ownerGuess($('plN').value,$('plT').value,owAll);owSel._auto=true;drawOw();}
     function drawOw(){var sel={};owSel.forEach(function(n){sel[canon(n)]=n;});var names=Object.keys(owAll).map(function(k){return owAll[k];});owSel.forEach(function(n){if(!owAll[canon(n)])names.push(n);});
       names.sort(function(a,b){var sa=sel[canon(a)]?0:1,sb=sel[canon(b)]?0:1;return sa-sb||a.localeCompare(b,'es');});
-      $('plOw').innerHTML=names.map(function(n){var on=!!sel[canon(n)];return '<button type="button" class="'+(on?'go':'s')+'" data-ow="'+esc(n)+'" style="width:auto">'+(on?'🏠 ':'')+esc(n)+'</button>';}).join('')+(owSel._auto&&owSel.length?'<span class="msg" style="margin:0">(adivinado por el nombre)</span>':'');
+      $('plOw').innerHTML=names.map(function(n){var on=!!sel[canon(n)];return '<button type="button" class="'+(on?'go':'s')+'" data-ow="'+esc(n)+'" style="width:auto">'+(on?'🏠 ':'')+esc(n)+'</button>';}).join('')+(owSel._auto&&owSel.length?'<span class="msg" style="margin:0">(propuesto por el nombre: pulsa Guardar para confirmarlo)</span>':'');
       $('plOw').querySelectorAll('[data-ow]').forEach(function(b){b.onclick=function(){var n=b.dataset.ow,k=canon(n),i=-1;owSel.forEach(function(x,j){if(canon(x)===k)i=j;});var au=owSel._auto;if(i>=0)owSel.splice(i,1);else owSel.push(n);owSel._auto=false;if(au)owSel._auto=false;drawOw();};});}
-    drawOw();
+    drawOw();$('plN').oninput=reGuess;
     $('plOwA').onclick=function(){var n=$('plOwN').value.trim().replace(/\s+/g,' ');if(!n)return;if(!owSel.some(function(x){return canon(x)===canon(n);}))owSel.push(n);owSel._auto=false;$('plOwN').value='';drawOw();};
     $('plX').onclick=function(){plOpen=null;renderPlaces();};
     if($('plClr'))$('plClr').onclick=function(){cur.lat=null;cur.lng=null;cur.addr='';cur2.lat=null;cur2.lng=null;cur2.addr='';show();show2();};
@@ -4039,7 +4053,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         return Promise.all(w.map(function(z){return z[0].update(z[1]);})).then(function(){return placesMeta[o.k]?db.doc('places/'+o.k).delete():null;}).then(function(){return w.length;});
       }).then(function(n){delete placesMeta[o.k];plOpen=null;plData=null;HIST=null;logAct({act:'place',loc:old+' (quitado)',sid:'_'});say('«'+old+'» quitado'+(n?' de '+n+' recorrido'+(n===1?'':'s'):'')+'.');renderPlaces();},function(e){$('plMsg').textContent=(e&&e.userMsg)||('No se pudo: '+(e&&e.message||e));});};
     $('plSave').onclick=function(){
-      var nn=$('plN').value.trim().replace(/\s+/g,' '),old=m.name||o.name,tp=$('plT').value||null,doc={name:nn,type:tp,lat:cur.lat,lng:cur.lng,addr:cur.addr||null,lat2:tp==='transp'?cur2.lat:null,lng2:tp==='transp'?cur2.lng:null,addr2:tp==='transp'?(cur2.addr||null):null,owners:(tp===null||tp==='casa')&&(!owSel._auto||(nn!==(m.name||o.name)&&owSel.length))?owSel.slice():null,at:Date.now()}; // al renombrar, el dueño adivinado por el nombre antiguo se guarda para no perderlo
+      var nn=$('plN').value.trim().replace(/\s+/g,' '),old=m.name||o.name,tp=$('plT').value||null,doc={name:nn,type:tp,lat:cur.lat,lng:cur.lng,addr:cur.addr||null,lat2:tp==='transp'?cur2.lat:null,lng2:tp==='transp'?cur2.lng:null,addr2:tp==='transp'?(cur2.addr||null):null,owners:(tp===null||tp==='casa')&&(!owSel._auto||owSel.length)?owSel.slice():null,at:Date.now()}; // al guardar, el dueño propuesto queda confirmado
       if(!nn){$('plMsg').textContent='Pon un nombre.';return;}
       $('plMsg').textContent='Guardando…';
       var nk=plKey(nn),ren=nn!==old; // también si solo cambia una tilde o el apóstrofo (Merce’s → Mercè’s)
