@@ -4173,10 +4173,22 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         return Promise.all(S.people.map(function(d){var p=Object.assign({},d.d);var aw0=p.away||[],aw1=aw0.filter(function(a){return !(a.t&&a.t-a.f<=10*60000);});if(aw1.length<aw0.length){p.away=aw1;db.doc('people/'+d.id).update({away:aw1}).catch(function(){});}if(p.gone||p.fijo)return null;if((p.away||[]).some(function(a){return a.f<=now&&!a.t;}))return null;
           var back=0;(p.away||[]).forEach(function(a){if(a.t>back)back=a.t;});var ref=Math.max(last[d.id]||Math.max(p.at||0,se.start||0),back);
           if(now-ref<LEAVE_H*3600000)return null;var g=Math.min(ref+LEAVE_PAD,now);
-          return db.doc('people/'+d.id).update({gone:g,autoGone:g}).then(function(){logAct({act:'gone',pname:p.name,sid:sid,auto:true});});}));});
+          return goneFresh(d.id,g,ref).then(function(ok){if(ok)logAct({act:'gone',pname:p.name,sid:sid,auto:true});},function(){});}));});
     })).then(function(){leaveBusy=false;},function(){leaveBusy=false;});
   }
   setInterval(autoLeave,15*60000);setTimeout(autoLeave,20000);
+  /* Cerrar una liada o marcar salidas solas solo con datos frescos del servidor. Un dispositivo que despierta o está sin cobertura puede tener datos de hace
+     horas: si decide con ellos, echa a gente que sigue tomando, y el cambio queda en cola y se aplica al volver la conexión. Las lecturas van al servidor y el
+     cambio en una transacción: sin conexión falla y no se hace nada */
+  var SRV={source:'server'};
+  function closeFresh(sid){var now=Date.now(),H=autoH*3600000,ref=db.doc('sessions/'+sid);
+    return Promise.all([db.collection('logs').where('sid','==',sid).get(SRV),db.collection('people').where('sid','==',sid).get(SRV)]).then(function(r){var last=0,act=0;
+      r[0].docs.forEach(function(d){var x=d.data();if(x.ts>last)last=x.ts;});r[1].docs.forEach(function(d){var x=d.data();if((x.at||0)>act)act=x.at;});if(!last)return null;
+      return db.runTransaction(function(tx){return tx.get(ref).then(function(d){var x=d.exists?d.data():null;if(!x||x.end||x.deleted||now-Math.max(last,act,x.reopened||0)<H)return null;
+        var end=Math.min(last+GRACE,now);tx.update(ref,{end:end,autoClosed:true});return end;});});});}
+  function goneFresh(pid,g,ref){var r=db.doc('people/'+pid);
+    return db.collection('logs').where('pid','==',pid).get(SRV).then(function(s){if(s.docs.some(function(d){return d.data().ts>ref+1000;}))return false;
+      return db.runTransaction(function(tx){return tx.get(r).then(function(d){var x=d.exists?d.data():null;if(!x||x.gone||x.fijo||(x.away||[]).some(function(a){return !a.t||a.t>ref;}))return false;tx.update(r,{gone:g,autoGone:g});return true;});});});}
   function autoCheck(){
     if(!db||!isOwner||!canWrite||!autoH||!actives.length||autoBusy)return;
     autoBusy=true;
@@ -4187,9 +4199,7 @@ function opAddLog(pid,ts,amt){if(db&&!can('log')){say('El organizador no permite
         if(!last)return null;var lastAct=0;S.people.forEach(function(x){if((x.d.at||0)>lastAct)lastAct=x.d.at;});
         var ref=Math.max(last||se.start,lastAct,se.reopened||0);
         if(!isActive(sid)||Date.now()-ref<autoH*3600000)return;
-        var end=last?Math.min(last+GRACE,Date.now()):(se.reopened||se.start);
-        logAct({act:'auto',sid:sid,h:autoH});
-        return db.doc('sessions/'+sid).update({end:end,autoClosed:true}).then(function(){return markAllGone(sid,end).catch(function(){});}).then(function(){say(sTitle(se)+' se ha cerrado automáticamente tras '+autoH+' h sin chorros.');});
+        return closeFresh(sid).then(function(end){if(!end)return;logAct({act:'auto',sid:sid,h:autoH});return markAllGone(sid,end).catch(function(){}).then(function(){say(sTitle(se)+' se ha cerrado automáticamente tras '+autoH+' h sin chorros.');});});
       });
     })).then(function(){autoBusy=false;},function(){autoBusy=false;});
   }
